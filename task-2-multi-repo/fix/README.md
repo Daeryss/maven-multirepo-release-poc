@@ -76,25 +76,86 @@ on the aggregator reaches **BUILD SUCCESS**. Observed end state:
 - On an injected mid-release failure, both submodule remotes and the parent tag
   are restored to their pre-release state (see Rollback above).
 
-## Honest boundaries (what this fix does *not* do)
+## Failure modes & coverage
 
-This implements Features 1 and 5 of the programme in
-[`../REQUIREMENTS.md`](../REQUIREMENTS.md). Still deliberately out of scope:
+This implements Features 1 and 5 of [`../REQUIREMENTS.md`](../REQUIREMENTS.md):
+submodule-aware commit, and rollback of a release that fails on a **graceful
+workflow-step error** (e.g. a rejected deploy). The rollback is a hand-rolled
+**saga**: each submodule commit has a compensating reset+force-push, run from the
+plugin's existing `TagScm` rollback chain.
 
-- **True atomicity (Feature 4).** Submodule rollback compensates failures that the
-  plugin's rollback chain actually catches (a failing workflow step). It does
-  **not** protect against a process that dies *between* a submodule push and the
-  parent push — there is no rollback hook to run then. A real guarantee needs the
-  prepare-all-locally-then-push-all ordering described in REQUIREMENTS, so nothing
-  reaches any remote until everything is ready.
-- **Submodule tagging.** Only the parent is tagged `1.0.0`; the submodules are
-  released as commits, not tags.
-- **Force-push vs revert.** Rollback restores submodules by hard-reset +
-  force-push — honest for a commit pushed seconds earlier, but on a long-lived
-  shared branch a revert-commit would be safer.
+The remaining gaps are not a flat list — they collapse onto three axes, plus
+feature-completeness. Being explicit about which is which is the point.
 
-These are the next features, not regressions — spelled out so a reviewer can see
-exactly where the demonstrated capability ends.
+### Axis 1 — Atomicity (the big one; Feature 4)
+
+A true all-or-nothing release across N git remotes + an artifact repository needs
+a coordinator (think 2-phase commit) or a durable saga. Three observed gaps are
+all faces of *not having that*:
+
+| Failure mode | Why it's an atomicity gap |
+|---|---|
+| Process killed / network partition / power loss mid-release | The orchestrator dies before compensations run — no rollback hook fires. Needs a durable saga journal + recovery-on-restart. |
+| The rollback itself fails partway | Compensation is best-effort (per-submodule force-push; failures are logged, not retried). A saga only guarantees integrity if compensations are idempotent + retried. |
+| Already-deployed artifacts are immutable | A deployed Maven artifact can't be un-deployed; this is *why* full atomicity is unreachable here. Mitigation is version "burning" (Feature 6), not rollback. |
+
+The one architectural move that closes this axis: **prepare everything locally,
+then publish (push + deploy) in a single final phase in dependency order, backed
+by a durable journal so a crashed run can resume or compensate.**
+
+### Axis 2 — Commit robustness (independent of atomicity)
+
+| Failure mode | Note |
+|---|---|
+| Submodule in **detached HEAD** | `commitInSubmodule` commits onto the current HEAD and pushes the current branch. The PoC's `git submodule add` leaves submodules on `main`, but a plain `git clone --recurse-submodules` leaves them detached — then the commit has no branch to push. This would break the *happy path*, so it is not an atomicity concern. **Untested assumption.** |
+| Force-push vs revert on rollback | Hard-reset + force-push is honest for a commit pushed seconds earlier; on a long-lived shared branch a revert-commit would be safer. |
+
+### Axis 3 — Concurrency / isolation
+
+| Failure mode | Note |
+|---|---|
+| Submodule push rejected (non-fast-forward) | A concurrent push to a submodule remote would be rejected; our push has no merge/rebase. Untested. |
+| Two releases at once | No locking. This is isolation (ACID's "I"), adjacent to atomicity. |
+
+### Feature-completeness (not reliability)
+
+- **Submodule tagging** — only the parent is tagged; submodules are released as commits.
+- **Nested submodules** — only top-level `.gitmodules` entries are handled.
+
+> Cyclic dependency graphs are **not** in any of these tables: Maven rejects a
+> cyclic reactor with `ProjectCycleException` before unleash runs, so the release
+> fails fast with zero SCM side-effects. (Verified.)
+
+## Where to start (development roadmap)
+
+Ordered by value-for-effort, with concrete entry points:
+
+1. **Detached-HEAD robustness (small, high-confidence).** In `commitInSubmodule`,
+   before committing, detect a detached HEAD and check out the submodule's tracked
+   branch (from `.gitmodules` `branch =`, else the remote's default). Removes the
+   single foot-gun that breaks the happy path outside atomicity. *Entry:
+   `ScmProviderGit.commitInSubmodule` + a small `ensureOnBranch` helper.*
+
+2. **Make the saga durable + idempotent (the real Feature 4 milestone).**
+   - Persist the pre-release SHAs (`submodulePreReleaseRevisions`) to a state file
+     next to unleash's `releaseMetadata.properties`, so a *fresh* process can
+     compensate after a crash. *Entry: write on first `commitInSubmodule`, read in
+     a new recovery path.*
+   - Re-order to **prepare-all-then-publish**: commit locally for every submodule
+     + parent, and only push/deploy in a final phase in topological order. This is
+     plugin-level (touches the `TagScm`/`Deploy` workflow steps), not just the
+     provider. *Entry: the plugin's workflow step ordering.*
+   - Make `rollbackSubmodules` idempotent and retry transient push failures.
+
+3. **Version burning (Feature 6).** On a partial failure where some artifacts were
+   deployed, record the burned versions and compute the next free version on
+   retry. *Entry: a `release-state.yml` + a hook in version computation.*
+
+4. **Concurrency.** Push submodules with the request's merge strategy instead of a
+   bare push; add an advisory lock around a release. *Entry: `commitInSubmodule`
+   push call + a lockfile in the parent repo.*
+
+5. **Submodule tagging / nested submodules.** Completeness once the above land.
 
 ## How to run
 
