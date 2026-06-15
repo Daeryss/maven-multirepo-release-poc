@@ -21,7 +21,7 @@ index 954b35c..ff1a11a 100644
      <version.jsch>0.1.54</version.jsch>
      <version.jsch-agentproxy>0.0.9</version.jsch-agentproxy>
 diff --git a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
-index f852cfd..de5ac23 100644
+index f852cfd..7dc3ca6 100644
 --- a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 +++ b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 @@ -3,8 +3,10 @@ package com.itemis.maven.plugins.unleash.scm.providers;
@@ -46,7 +46,21 @@ index f852cfd..de5ac23 100644
  import com.itemis.maven.plugins.unleash.scm.ScmException;
  import com.itemis.maven.plugins.unleash.scm.ScmOperation;
  import com.itemis.maven.plugins.unleash.scm.ScmProvider;
-@@ -310,6 +315,66 @@ public class ScmProviderGit implements ScmProvider {
+@@ -94,6 +99,13 @@ public class ScmProviderGit implements ScmProvider {
+   private List<String> additionalThingsToPush;
+   private GitUtil util;
+ 
++  // Multi-repo rollback state: submodule path -> its HEAD revision *before* the
++  // first release commit was made inside it. Populated by commitInSubmodule()
++  // and consumed by revertCommits() so that a failed release restores every
++  // submodule (local branch + remote) to its pre-release state. Never null so
++  // that a re-initialize() does not lose recorded state mid-release.
++  private final Map<String, String> submodulePreReleaseRevisions = Maps.newLinkedHashMap();
++
+   @Override
+   public void initialize(final ScmProviderInitialization initialization) {
+     this.log = initialization.getLogger().or(Logger.getLogger(ScmProvider.class.getName()));
+@@ -310,6 +322,66 @@ public class ScmProviderGit implements ScmProvider {
        this.log.fine(message.toString());
      }
  
@@ -113,7 +127,7 @@ index f852cfd..de5ac23 100644
      // add all changes to be committed (either everything or the specified paths)
      AddCommand add = this.git.add();
      if (request.commitAllChanges()) {
-@@ -321,7 +386,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -321,7 +393,7 @@ public class ScmProviderGit implements ScmProvider {
          }
        }
      } else {
@@ -122,7 +136,7 @@ index f852cfd..de5ac23 100644
          add.addFilepattern(path);
        }
      }
-@@ -336,7 +401,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -336,7 +408,7 @@ public class ScmProviderGit implements ScmProvider {
      if (request.commitAllChanges()) {
        commit.setAll(true);
      } else {
@@ -131,7 +145,7 @@ index f852cfd..de5ac23 100644
          commit.setOnly(path);
        }
      }
-@@ -363,6 +428,122 @@ public class ScmProviderGit implements ScmProvider {
+@@ -363,6 +435,186 @@ public class ScmProviderGit implements ScmProvider {
      return newRevision;
    }
  
@@ -215,6 +229,15 @@ index f852cfd..de5ac23 100644
 +        return false;
 +      }
 +
++      // Record this submodule's HEAD *before* the first release commit, so that
++      // revertCommits() can restore it on rollback. putIfAbsent keeps the truly
++      // pre-release revision even though commit() is called twice per release
++      // (release version, then next-dev version).
++      ObjectId preReleaseHead = submoduleRepo.resolve(Constants.HEAD);
++      if (preReleaseHead != null) {
++        this.submodulePreReleaseRevisions.putIfAbsent(submodulePath, preReleaseHead.getName());
++      }
++
 +      CommitCommand commit = submoduleGit.commit().setMessage(request.getMessage()).setCommitter(this.personIdent);
 +      if (internalPaths == null) {
 +        commit.setAll(true);
@@ -229,9 +252,10 @@ index f852cfd..de5ac23 100644
 +      }
 +
 +      // Push the submodule branch so the pointer the parent records is reachable
-+      // on the submodule's remote. Coordinating this push atomically with the
-+      // parent across all submodules (so a partial failure leaves no orphaned
-+      // remote state) is the subject of a later feature.
++      // on the submodule's remote. If the release later fails, revertCommits()
++      // restores this submodule (local + remote) to the pre-release revision
++      // captured above. (Making the cross-repo push itself atomic — prepare-all-
++      // then-push-all — is a further hardening step.)
 +      PushCommand push = submoduleGit.push();
 +      setAuthenticationDetails(push);
 +      push.call();
@@ -251,6 +275,73 @@ index f852cfd..de5ac23 100644
 +    }
 +  }
 +
++  /**
++   * Compensating action for the multi-repo case: for every submodule a release
++   * commit was made in, hard-reset it back to the pre-release revision recorded
++   * by {@link #commitInSubmodule} and force-push that to the submodule's remote,
++   * so the orphaned release commit no longer survives anywhere. The parent's
++   * gitlink pointers are restored separately by the surrounding parent revert.
++   *
++   * <p>This runs as part of {@link #revertCommits}, which the plugin's
++   * {@code TagScm} rollback chain already invokes when a release step fails —
++   * so no change to the plugin itself is required. It is a no-op for single-repo
++   * projects (nothing is ever recorded).
++   *
++   * <p>Force-pushing is the honest compensation for a release commit that was
++   * pushed moments earlier in the same run; on a long-lived shared branch a
++   * revert-commit would be preferable, which is a refinement left for later.
++   */
++  private void rollbackSubmodules() {
++    if (this.submodulePreReleaseRevisions.isEmpty()) {
++      return;
++    }
++    for (Map.Entry<String, String> entry : this.submodulePreReleaseRevisions.entrySet()) {
++      String submodulePath = entry.getKey();
++      String preReleaseRevision = entry.getValue();
++      File submoduleDir = new File(this.workingDir, submodulePath);
++      Git submoduleGit = null;
++      try {
++        Repository submoduleRepo = new FileRepositoryBuilder().findGitDir(submoduleDir).build();
++        submoduleGit = Git.wrap(submoduleRepo);
++
++        submoduleGit.reset().setMode(ResetType.HARD).setRef(preReleaseRevision).call();
++
++        PushCommand push = submoduleGit.push().setForce(true);
++        setAuthenticationDetails(push);
++        push.call();
++
++        if (this.log.isLoggable(Level.INFO)) {
++          this.log.info(LOG_PREFIX + "Rolled back submodule '" + submodulePath + "' to pre-release revision "
++              + preReleaseRevision + " (local reset + force-push).");
++        }
++      } catch (IOException | GitAPIException e) {
++        // Best-effort: report but do not mask the original failure that triggered
++        // the rollback. A residual submodule commit is logged loudly so an
++        // operator can finish the compensation by hand.
++        this.log.warning(LOG_PREFIX + "Could not fully roll back submodule '" + submodulePath
++            + "' to " + preReleaseRevision + ": " + e.getMessage());
++      } finally {
++        if (submoduleGit != null) {
++          submoduleGit.close();
++        }
++      }
++    }
++    this.submodulePreReleaseRevisions.clear();
++  }
++
    @Override
    public String push(PushRequest request) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
+@@ -895,6 +1147,12 @@ public class ScmProviderGit implements ScmProvider {
+       this.log.info(LOG_PREFIX + "Reverting Git commits");
+     }
+ 
++    // Multi-repo rollback: before reverting the parent, undo any release commits
++    // we made (and pushed) inside submodules, restoring each to its pre-release
++    // revision. The parent revert below then restores the parent's gitlink
++    // pointers to match.
++    rollbackSubmodules();
++
+     if (this.log.isLoggable(Level.FINE)) {
+       StringBuilder message = new StringBuilder(LOG_PREFIX).append("Commit info:\n");
+       message.append("\t- FROM: ").append(request.getFromRevision()).append('\n');

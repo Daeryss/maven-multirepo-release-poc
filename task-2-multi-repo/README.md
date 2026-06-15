@@ -105,6 +105,21 @@ remote; the parent's `1.0.0` tag records gitlink pointers that are reachable on
 those remotes; `service-a:1.0.0`, `service-b:1.0.0` and `parent-app:1.0.0` are
 deployed; and `service-b-1.0.0.pom` correctly depends on `service-a:1.0.0`.
 
+## Roll back a failed release
+
+A release that pushes into submodules and then fails must not strand those
+commits. The fix also implements **submodule rollback** (Feature 5): it records
+each submodule's pre-release revision and, on failure, resets and force-pushes
+each one back — reusing the plugin's existing rollback chain, no plugin fork.
+
+```bash
+./demo/07-rollback-on-failure.sh   # injects a deploy failure, then verifies the rollback
+```
+
+This injects a deploy failure *after* the submodule pushes and confirms that both
+submodule remotes and the parent tag are restored to their pre-release state
+(evidence: [`logs/parent-release-rollback.log`](./logs/parent-release-rollback.log)).
+
 See [`fix/README.md`](./fix/README.md) for how the fix works and exactly where
-its guarantees end (atomicity, rollback and submodule tagging are later
+its guarantees end (true cross-repo atomicity and submodule tagging are later
 features, spelled out — not silently assumed).

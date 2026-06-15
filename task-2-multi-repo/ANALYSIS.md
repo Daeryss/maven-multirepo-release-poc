@@ -291,9 +291,19 @@ Verified end state:
 - `service-a:1.0.0`, `service-b:1.0.0` and `parent-app:1.0.0` are deployed, and
   `service-b-1.0.0.pom` depends on `service-a:1.0.0` (not the SNAPSHOT).
 
-The fix is deliberately scoped to Feature 1. Cross-repo atomicity (Feature 4),
-submodule-pointer rollback (Feature 5) and version burning (Feature 6) are
-**not** implemented; [`fix/README.md`](./fix/README.md) states exactly where the
+Feature 5 — submodule rollback — is implemented too, and reuses the plugin's
+existing rollback chain rather than forking the plugin: `commitInSubmodule()`
+records each submodule's pre-release HEAD, and the `revertCommits()` the plugin
+already calls on failure (via `TagScm`'s rollback hook) now resets each touched
+submodule back to that revision and force-pushes. An injected deploy failure
+([`logs/parent-release-rollback.log`](./logs/parent-release-rollback.log),
+runnable via `demo/07-rollback-on-failure.sh`) shows both submodule remotes and
+the parent tag restored to their pre-release state — so a failed multi-repo
+release leaves no partial state behind.
+
+Still out of scope: true cross-repo atomicity (Feature 4 — protecting against a
+crash *between* pushes, where no rollback hook can run) and version burning
+(Feature 6). [`fix/README.md`](./fix/README.md) states exactly where the
 demonstrated guarantee ends.
 
 ## Summary

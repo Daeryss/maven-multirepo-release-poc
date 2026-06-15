@@ -123,7 +123,14 @@ not achievable without a coordinator (think `etcd` / two-phase commit), and
 that is overkill for release pipelines. The realistic bar is "no partial
 state survives without operator-visible alerting."
 
-### 5. Submodule-pointer rollback hooks
+### 5. Submodule-pointer rollback hooks — ✅ implemented
+
+> Implemented in [`fix/`](./fix/) and demonstrated by
+> [`demo/07-rollback-on-failure.sh`](./demo/07-rollback-on-failure.sh). Rather
+> than adding a new workflow step, the fix records each submodule's pre-release
+> HEAD in the provider and extends `revertCommits()` — which the plugin's
+> existing `TagScm` rollback hook already calls — to reset and force-push each
+> submodule back. No plugin change required.
 
 **Problem solved:** during rollback (when a release fails partway), the
 parent's submodule pointers may already have been updated locally to
