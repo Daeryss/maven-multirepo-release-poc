@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.example.poc.multirepo</groupId>
+    <artifactId>service-d</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+
+    <name>Service D</name>
+    <description>Depends on service-b, which in turn depends on service-a — a transitive chain d -> b -> a that forces a real topological release order.</description>
+
+    <properties>
+        <maven.compiler.source>11</maven.compiler.source>
+        <maven.compiler.target>11</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <scm>
+        <connection>scm:git:file://${project.basedir}/../.local/remote/service-d.git</connection>
+        <developerConnection>scm:git:file://${project.basedir}/../.local/remote/service-d.git</developerConnection>
+        <tag>HEAD</tag>
+    </scm>
+
+    <distributionManagement>
+        <repository>
+            <id>local-releases</id>
+            <url>file://${project.basedir}/../.local/maven-repo/releases</url>
+        </repository>
+        <snapshotRepository>
+            <id>local-snapshots</id>
+            <url>file://${project.basedir}/../.local/maven-repo/snapshots</url>
+        </snapshotRepository>
+    </distributionManagement>
+
+    <dependencies>
+        <!--
+            Cross-repo Maven dependency on service-b. Combined with service-b's
+            own dependency on service-a this makes a transitive chain
+            (d -> b -> a), so the release must process a before b before d.
+        -->
+        <dependency>
+            <groupId>com.example.poc.multirepo</groupId>
+            <artifactId>service-b</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.11.0</version>
+            </plugin>
+            <plugin>
+                <groupId>com.itemis.maven.plugins</groupId>
+                <artifactId>unleash-maven-plugin</artifactId>
+                <version>2.10.0</version>
+                <configuration>
+                    <enableLogTimestamps>true</enableLogTimestamps>
+                </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.itemis.maven.plugins</groupId>
+                        <artifactId>unleash-scm-provider-git</artifactId>
+                        <version>2.3.0</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -11,7 +11,7 @@
     <packaging>pom</packaging>
 
     <name>Parent App (multi-repo aggregator)</name>
-    <description>Aggregator pom referencing service-a and service-b as Git submodules. Holds the cross-repo composition.</description>
+    <description>Aggregator pom referencing service-a..d as Git submodules. Holds the cross-repo composition (a; b-&gt;a; c-&gt;a; d-&gt;b).</description>
 
     <!--
         Maven aggregator modules. From parent-app's perspective these *look*
@@ -23,6 +23,8 @@
     <modules>
         <module>service-a</module>
         <module>service-b</module>
+        <module>service-c</module>
+        <module>service-d</module>
     </modules>
 
     <scm>

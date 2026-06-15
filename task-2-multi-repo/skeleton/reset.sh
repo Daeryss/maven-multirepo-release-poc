@@ -63,7 +63,7 @@ echo "[reset] Removing derived state..."
 
 rm -rf .local
 
-for d in parent-app service-a service-b; do
+for d in parent-app service-a service-b service-c service-d; do
     rm -rf "${d}/.git"
     rm -rf "${d}/target"
 done
@@ -99,13 +99,15 @@ fi
 echo "[reset] Cleaning transient submodule clones inside parent-app/..."
 
 # Walk untracked files reported by outer git and remove them — but only
-# inside parent-app/service-a/ and parent-app/service-b/, since those
-# are the only directories that bootstrap.sh re-populates as submodules.
+# inside parent-app/service-{a,b,c,d}/, since those are the directories that
+# bootstrap.sh re-populates as submodules.
 (
     cd "${OUTER_REPO_ROOT}"
     git ls-files --others --exclude-standard \
         "${SKELETON_RELATIVE_PATH}/parent-app/service-a/" \
         "${SKELETON_RELATIVE_PATH}/parent-app/service-b/" \
+        "${SKELETON_RELATIVE_PATH}/parent-app/service-c/" \
+        "${SKELETON_RELATIVE_PATH}/parent-app/service-d/" \
         | while read -r file; do
             rm -f "${file}"
         done
@@ -114,6 +116,8 @@ echo "[reset] Cleaning transient submodule clones inside parent-app/..."
     # are themselves tracked by outer git.
     find "${SKELETON_RELATIVE_PATH}/parent-app/service-a" \
          "${SKELETON_RELATIVE_PATH}/parent-app/service-b" \
+         "${SKELETON_RELATIVE_PATH}/parent-app/service-c" \
+         "${SKELETON_RELATIVE_PATH}/parent-app/service-d" \
          -type d -empty -delete 2>/dev/null || true
 )
 
@@ -130,7 +134,7 @@ else
     echo "  ✓ .local/                        absent"
 fi
 
-for d in parent-app service-a service-b; do
+for d in parent-app service-a service-b service-c service-d; do
     if [ -d "${SKELETON_DIR}/${d}/.git" ]; then
         echo "  ⚠ ${d}/.git still present"
     else

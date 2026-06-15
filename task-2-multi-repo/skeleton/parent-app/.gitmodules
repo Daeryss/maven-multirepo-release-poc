@@ -4,3 +4,9 @@
 [submodule "service-b"]
 	path = service-b
 	url = file:///path/to/maven-multirepo-release-poc/task-2-multi-repo/skeleton/.local/remote/service-b.git
+[submodule "service-c"]
+	path = service-c
+	url = file:///path/to/maven-multirepo-release-poc/task-2-multi-repo/skeleton/.local/remote/service-c.git
+[submodule "service-d"]
+	path = service-d
+	url = file:///path/to/maven-multirepo-release-poc/task-2-multi-repo/skeleton/.local/remote/service-d.git

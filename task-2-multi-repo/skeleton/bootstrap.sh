@@ -48,7 +48,7 @@ mkdir -p "${LOCAL_DIR}/remote"
 mkdir -p "${LOCAL_DIR}/maven-repo/releases"
 mkdir -p "${LOCAL_DIR}/maven-repo/snapshots"
 
-for svc in parent-app service-a service-b; do
+for svc in parent-app service-a service-b service-c service-d; do
     REMOTE="${LOCAL_DIR}/remote/${svc}.git"
     if [ ! -d "${REMOTE}" ]; then
         echo "[bootstrap] Creating bare remote for ${svc}"
@@ -56,11 +56,11 @@ for svc in parent-app service-a service-b; do
     fi
 done
 
-# 2. Init service-a and service-b working copies, push to their bare
+# 2. Init service working copies, push to their bare remotes
 GIT_USER_EMAIL="imiftakhov@protonmail.com"
 GIT_USER_NAME="Ilias Miftakhov"
 
-for svc in service-a service-b; do
+for svc in service-a service-b service-c service-d; do
     cd "${SKELETON_DIR}/${svc}"
     if [ ! -d ".git" ]; then
         echo "[bootstrap] Initialising ${svc} working repo"
@@ -78,18 +78,19 @@ done
 cd "${SKELETON_DIR}/parent-app"
 if [ ! -d ".git" ]; then
     echo "[bootstrap] Initialising parent-app working repo with submodules"
-    # Drop the "ghost" service-a/ and service-b/ directories that ship in this
-    # repo so that `git submodule add` can re-create them as real submodules.
-    rm -rf service-a service-b .gitmodules
+    # Drop the "ghost" service-*/ directories that ship in this repo so that
+    # `git submodule add` can re-create them as real submodules.
+    rm -rf service-a service-b service-c service-d .gitmodules
 
     git init -b main -q
     git -c user.email="${GIT_USER_EMAIL}" -c user.name="${GIT_USER_NAME}" add . >/dev/null
     git -c user.email="${GIT_USER_EMAIL}" -c user.name="${GIT_USER_NAME}" commit -m "Initial parent-app" -q
     git remote add origin "file://${LOCAL_DIR}/remote/parent-app.git"
 
-    git -c protocol.file.allow=always submodule add "file://${LOCAL_DIR}/remote/service-a.git" service-a
-    git -c protocol.file.allow=always submodule add "file://${LOCAL_DIR}/remote/service-b.git" service-b
-    git -c user.email="${GIT_USER_EMAIL}" -c user.name="${GIT_USER_NAME}" commit -m "Add service-a and service-b as submodules" -q
+    for svc in service-a service-b service-c service-d; do
+        git -c protocol.file.allow=always submodule add "file://${LOCAL_DIR}/remote/${svc}.git" "${svc}"
+    done
+    git -c user.email="${GIT_USER_EMAIL}" -c user.name="${GIT_USER_NAME}" commit -m "Add service-a..d as submodules" -q
     git push -u origin main 2>&1 | tail -1
 else
     echo "[bootstrap] parent-app already initialised, skipping."
