@@ -7,7 +7,7 @@ aggregator whose modules are `git submodule`s — and roll the submodules back
 cleanly if the release fails.
 
 - [`submodule-aware-commit.patch`](./submodule-aware-commit.patch) — the fix
-  (+353 / −2 in one file, plus a 2-line POM change).
+  (+382 / −2 in one file, plus a 2-line POM change).
 - [`build-fork.sh`](./build-fork.sh) — clones upstream @ `2.3.0`, applies the
   patch, installs `unleash-scm-provider-git:2.3.0-submodule-aware` to `~/.m2`.
 
@@ -56,6 +56,11 @@ modifying the plugin**, by reusing the plugin's existing rollback chain:
   submodule back to its recorded pre-release revision (hard reset + force-push),
   then let the parent revert restore the gitlink pointers to match.
 
+The compensation is **idempotent** (resetting to a revision that is already HEAD
+is a no-op, so re-running is safe) and the force-push is **retried** (a transient
+remote hiccup shouldn't leave a half-rolled-back release). Best-effort across all
+submodules: every one is attempted even if an earlier one fails.
+
 Demonstrated by [`../demo/07-rollback-on-failure.sh`](../demo/07-rollback-on-failure.sh),
 which injects a deploy failure after the submodule pushes and verifies that both
 submodule remotes and the parent tag are restored to their pre-release state
@@ -94,15 +99,26 @@ A true all-or-nothing release across N git remotes + an artifact repository need
 a coordinator (think 2-phase commit) or a durable saga. Three observed gaps are
 all faces of *not having that*:
 
-| Failure mode | Why it's an atomicity gap |
+| Failure mode | Status |
 |---|---|
-| Process killed / network partition / power loss mid-release | The orchestrator dies before compensations run — no rollback hook fires. Needs a durable saga journal + recovery-on-restart. |
-| The rollback itself fails partway | Compensation is best-effort (per-submodule force-push; failures are logged, not retried). A saga only guarantees integrity if compensations are idempotent + retried. |
-| Already-deployed artifacts are immutable | A deployed Maven artifact can't be un-deployed; this is *why* full atomicity is unreachable here. Mitigation is version "burning" (Feature 6), not rollback. |
+| The rollback itself fails partway | ✅ **Handled.** The compensation is idempotent (reset to an already-current revision is a no-op) and the force-push is retried; all submodules are attempted even if one fails. |
+| Process killed / network partition / power loss mid-release | ❌ The orchestrator dies before any compensation runs — no rollback hook fires. Needs a durable saga journal + recovery-on-restart. |
+| Already-deployed artifacts are immutable | ❌ A deployed Maven artifact can't be un-deployed; this is *why* full atomicity is unreachable here. Mitigation is version "burning" (Feature 6), not rollback. |
 
-The one architectural move that closes this axis: **prepare everything locally,
-then publish (push + deploy) in a single final phase in dependency order, backed
-by a durable journal so a crashed run can resume or compensate.**
+The one architectural move that closes the rest of this axis: **prepare everything
+locally, then publish (push + deploy) in a single final phase in dependency order,
+backed by a durable journal so a crashed run can resume or compensate.**
+
+> **Negative result (worth recording).** A provider-only version of crash recovery
+> was prototyped — persist the pre-release SHAs to a journal, and on the next
+> release detect the journal and roll the orphaned submodule commits back. It was
+> **reverted**: the recovery runs inside `commit()`, which is *after* the plugin's
+> `SetReleaseVersions` step has already edited the submodule POMs, so the
+> `reset --hard` wipes those in-flight edits and the re-run produces an
+> *incoherent* release (the new tag points at pre-release submodule commits — a
+> green build hiding a broken release). Safe recovery therefore needs a hook that
+> runs **before** any POM is touched — which is plugin-level, not provider-level.
+> This is exactly why true atomicity is the harder, plugin-side milestone.
 
 ### Axis 2 — Commit robustness (independent of atomicity)
 
@@ -135,16 +151,17 @@ Ordered by value-for-effort, with concrete entry points:
    `commitInSubmodule` checks a detached submodule back onto its release branch
    before committing. Verified by [`../test/run-detached-head.sh`](../test/run-detached-head.sh).
 
-2. **Make the saga durable + idempotent (the real Feature 4 milestone).**
-   - Persist the pre-release SHAs (`submodulePreReleaseRevisions`) to a state file
-     next to unleash's `releaseMetadata.properties`, so a *fresh* process can
-     compensate after a crash. *Entry: write on first `commitInSubmodule`, read in
-     a new recovery path.*
-   - Re-order to **prepare-all-then-publish**: commit locally for every submodule
-     + parent, and only push/deploy in a final phase in topological order. This is
-     plugin-level (touches the `TagScm`/`Deploy` workflow steps), not just the
-     provider. *Entry: the plugin's workflow step ordering.*
-   - Make `rollbackSubmodules` idempotent and retry transient push failures.
+2. **Make the saga durable + idempotent (the Feature 4 milestone).**
+   - ✅ **Done:** `rollbackSubmodules` is idempotent and retries transient push
+     failures (closes the "rollback fails partway" gap above).
+   - ⛔ **Tried provider-only crash recovery and reverted it** — see the *Negative
+     result* above. A durable journal + recover-on-next-release corrupts the
+     in-flight release because recovery runs after the POMs are edited.
+   - **Remaining (plugin-level):** a recovery hook that runs *before*
+     `SetReleaseVersions`, plus **prepare-all-then-publish** ordering — commit
+     locally for every submodule + parent and only push/deploy in a final phase in
+     topological order, backed by a durable journal so a crashed run can resume.
+     *Entry: the plugin's workflow step ordering + a new pre-release step.*
 
 3. **Version burning (Feature 6).** On a partial failure where some artifacts were
    deployed, record the burned versions and compute the next free version on

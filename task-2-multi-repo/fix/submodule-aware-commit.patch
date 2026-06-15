@@ -21,7 +21,7 @@ index 954b35c..ff1a11a 100644
      <version.jsch>0.1.54</version.jsch>
      <version.jsch-agentproxy>0.0.9</version.jsch-agentproxy>
 diff --git a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
-index f852cfd..17b3909 100644
+index f852cfd..ffd5fee 100644
 --- a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 +++ b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 @@ -3,8 +3,10 @@ package com.itemis.maven.plugins.unleash.scm.providers;
@@ -60,7 +60,7 @@ index f852cfd..17b3909 100644
  import com.itemis.maven.plugins.unleash.scm.ScmException;
  import com.itemis.maven.plugins.unleash.scm.ScmOperation;
  import com.itemis.maven.plugins.unleash.scm.ScmProvider;
-@@ -94,6 +101,13 @@ public class ScmProviderGit implements ScmProvider {
+@@ -94,6 +101,15 @@ public class ScmProviderGit implements ScmProvider {
    private List<String> additionalThingsToPush;
    private GitUtil util;
  
@@ -71,10 +71,12 @@ index f852cfd..17b3909 100644
 +  // that a re-initialize() does not lose recorded state mid-release.
 +  private final Map<String, String> submodulePreReleaseRevisions = Maps.newLinkedHashMap();
 +
++  private static final int ROLLBACK_PUSH_ATTEMPTS = 3;
++
    @Override
    public void initialize(final ScmProviderInitialization initialization) {
      this.log = initialization.getLogger().or(Logger.getLogger(ScmProvider.class.getName()));
-@@ -310,6 +324,66 @@ public class ScmProviderGit implements ScmProvider {
+@@ -310,6 +326,66 @@ public class ScmProviderGit implements ScmProvider {
        this.log.fine(message.toString());
      }
  
@@ -141,7 +143,7 @@ index f852cfd..17b3909 100644
      // add all changes to be committed (either everything or the specified paths)
      AddCommand add = this.git.add();
      if (request.commitAllChanges()) {
-@@ -321,7 +395,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -321,7 +397,7 @@ public class ScmProviderGit implements ScmProvider {
          }
        }
      } else {
@@ -150,7 +152,7 @@ index f852cfd..17b3909 100644
          add.addFilepattern(path);
        }
      }
-@@ -336,7 +410,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -336,7 +412,7 @@ public class ScmProviderGit implements ScmProvider {
      if (request.commitAllChanges()) {
        commit.setAll(true);
      } else {
@@ -159,7 +161,7 @@ index f852cfd..17b3909 100644
          commit.setOnly(path);
        }
      }
-@@ -363,6 +437,277 @@ public class ScmProviderGit implements ScmProvider {
+@@ -363,6 +439,304 @@ public class ScmProviderGit implements ScmProvider {
      return newRevision;
    }
  
@@ -400,6 +402,7 @@ index f852cfd..17b3909 100644
 +    if (this.submodulePreReleaseRevisions.isEmpty()) {
 +      return;
 +    }
++    boolean allRolledBack = true;
 +    for (Map.Entry<String, String> entry : this.submodulePreReleaseRevisions.entrySet()) {
 +      String submodulePath = entry.getKey();
 +      String preReleaseRevision = entry.getValue();
@@ -409,35 +412,61 @@ index f852cfd..17b3909 100644
 +        Repository submoduleRepo = new FileRepositoryBuilder().findGitDir(submoduleDir).build();
 +        submoduleGit = Git.wrap(submoduleRepo);
 +
++        // Reset is idempotent: resetting to a revision that is already HEAD is a
++        // no-op, so re-running this (e.g. crash recovery, or a retried release)
++        // is safe.
 +        submoduleGit.reset().setMode(ResetType.HARD).setRef(preReleaseRevision).call();
 +
-+        PushCommand push = submoduleGit.push().setForce(true);
-+        setAuthenticationDetails(push);
-+        push.call();
-+
-+        if (this.log.isLoggable(Level.INFO)) {
-+          this.log.info(LOG_PREFIX + "Rolled back submodule '" + submodulePath + "' to pre-release revision "
-+              + preReleaseRevision + " (local reset + force-push).");
++        // The force-push is the step that can fail transiently (remote briefly
++        // unavailable); retry it so a flaky network doesn't leave a half-rolled-
++        // back release.
++        GitAPIException lastError = null;
++        boolean pushed = false;
++        for (int attempt = 1; attempt <= ROLLBACK_PUSH_ATTEMPTS && !pushed; attempt++) {
++          try {
++            PushCommand push = submoduleGit.push().setForce(true);
++            setAuthenticationDetails(push);
++            push.call();
++            pushed = true;
++          } catch (GitAPIException e) {
++            lastError = e;
++            this.log.warning(LOG_PREFIX + "Force-push during rollback of submodule '" + submodulePath
++                + "' failed (attempt " + attempt + "/" + ROLLBACK_PUSH_ATTEMPTS + "): " + e.getMessage());
++          }
++        }
++        if (pushed) {
++          if (this.log.isLoggable(Level.INFO)) {
++            this.log.info(LOG_PREFIX + "Rolled back submodule '" + submodulePath + "' to pre-release revision "
++                + preReleaseRevision + " (local reset + force-push).");
++          }
++        } else {
++          allRolledBack = false;
++          this.log.warning(LOG_PREFIX + "Could not roll back submodule '" + submodulePath + "' to "
++              + preReleaseRevision + " after " + ROLLBACK_PUSH_ATTEMPTS + " attempts"
++              + (lastError != null ? ": " + lastError.getMessage() : "") + ".");
 +        }
 +      } catch (IOException | GitAPIException e) {
-+        // Best-effort: report but do not mask the original failure that triggered
-+        // the rollback. A residual submodule commit is logged loudly so an
-+        // operator can finish the compensation by hand.
-+        this.log.warning(LOG_PREFIX + "Could not fully roll back submodule '" + submodulePath
-+            + "' to " + preReleaseRevision + ": " + e.getMessage());
++        allRolledBack = false;
++        this.log.warning(LOG_PREFIX + "Could not roll back submodule '" + submodulePath + "' to "
++            + preReleaseRevision + ": " + e.getMessage());
 +      } finally {
 +        if (submoduleGit != null) {
 +          submoduleGit.close();
 +        }
 +      }
 +    }
-+    this.submodulePreReleaseRevisions.clear();
++    if (allRolledBack) {
++      this.submodulePreReleaseRevisions.clear();
++    } else {
++      this.log.warning(LOG_PREFIX + "Some submodules could not be rolled back to their pre-release revision; "
++          + "manual cleanup of those submodule remotes may be required.");
++    }
 +  }
 +
    @Override
    public String push(PushRequest request) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
-@@ -895,6 +1240,12 @@ public class ScmProviderGit implements ScmProvider {
+@@ -895,6 +1269,12 @@ public class ScmProviderGit implements ScmProvider {
        this.log.info(LOG_PREFIX + "Reverting Git commits");
      }
  
