@@ -30,8 +30,8 @@ release a multi-repo aggregator**, and the gap is structural — not a
 configuration problem, not a missing flag.
 
 The proof of this is a deterministic, reproducible failure on a minimal
-PoC that mirrors the `invesdwin-oss` shape (parent + 2 submodules with
-a cross-module Maven dependency). The failure has a precise location
+PoC that mirrors the `invesdwin-oss` shape (parent + four submodule
+services with a real cross-module dependency graph). The failure has a precise location
 in the plugin's workflow and a precise cause, both of which point at
 the same architectural assumption: **the plugin treats the Maven
 reactor as one Git tree**, and that assumption breaks the moment the

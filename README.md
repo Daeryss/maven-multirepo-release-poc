@@ -44,7 +44,7 @@ It is organised in two parts:
 │   ├── test/run-tests.sh                   ← self-asserting integration suite (17 assertions)
 │   ├── logs/parent-release-attempt.log     ← evidence of the deterministic failure
 │   ├── logs/parent-release-success.log     ← evidence of the release after the fix
-│   └── skeleton/                          ← parent + 2 submodules PoC + bootstrap.sh
+│   └── skeleton/                          ← parent + 4 submodule services PoC + bootstrap.sh
 └── notes/                                 ← engineering write-up: method + AI workflow
 ```
 
@@ -63,10 +63,10 @@ attaching IntelliJ to the plugin over JDWP, with useful breakpoint targets.
 
 ### Task 2 — multi-repo strategy, and the fix
 
-A three-repo PoC (`parent-app` aggregator + `service-a`, `service-b` as Git
-submodules, with a `service-b → service-a` Maven dependency) makes the problem
-executable. The stock plugin **fails deterministically** at the `setDevVersion`
-step:
+A PoC aggregator with four Git-submodule services (`service-a` standalone;
+`service-b`, `service-c` depending on `service-a`; `service-d` depending on
+`service-b`) makes the problem executable. The stock plugin **fails
+deterministically** at the `setDevVersion` step:
 
 ```
 JGitInternalException: Entry not found by path: service-a/pom.xml

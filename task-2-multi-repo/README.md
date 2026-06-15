@@ -29,20 +29,25 @@ coordinated release across the parent and both submodules, verified consistent.
 | [`fix/`](./fix/) | 🛠️ The submodule-aware fix: patch, build script, and design notes |
 | [`logs/parent-release-attempt.log`](./logs/parent-release-attempt.log) | Maven log of the deterministic failure (stock plugin) |
 | [`logs/parent-release-success.log`](./logs/parent-release-success.log) | Maven log of the green release (with the fix) |
-| [`skeleton/`](./skeleton/) | The PoC: parent-app + service-a + service-b, wired as Git submodules |
+| [`skeleton/`](./skeleton/) | The PoC: parent-app + service-a..d, wired as Git submodules |
 
 ## The PoC
 
 ```
 skeleton/
-├── service-a/         ← independent Git repo (own bare remote), 1.0.0-SNAPSHOT
-├── service-b/         ← independent Git repo, depends on service-a:1.0.0-SNAPSHOT
-├── parent-app/        ← aggregator: <modules> = service-a, service-b; .gitmodules
-└── .local/remote/{parent-app,service-a,service-b}.git   (created by bootstrap.sh)
+├── service-a/         ← independent Git repo (standalone)
+├── service-b/         ← independent Git repo (depends on service-a)
+├── service-c/         ← independent Git repo (depends on service-a)
+├── service-d/         ← independent Git repo (depends on service-b)
+├── parent-app/        ← aggregator: <modules> = service-a..d; .gitmodules
+└── .local/remote/{parent-app,service-a,service-b,service-c,service-d}.git
 ```
 
-The cross-repo dependency `service-b → service-a` is deliberate: it makes the
-version-coordination problem visible in the simplest possible form.
+The cross-repo dependencies form a small but real graph — `a` standalone;
+`b → a` and `c → a` (a fork: two consumers of the same submodule); `d → b`
+(a transitive chain `d → b → a`). This forces a genuine topological release
+order (`a` before `b`/`c`, `b` before `d`) and is exactly where multi-repo
+version coordination gets hard.
 
 `bootstrap.sh` builds the entire layout from scratch on any machine — it creates
 the bare remotes, initialises each working copy, and wires the submodules using
@@ -136,4 +141,15 @@ parent tag back to their pre-release state.
 
 ```bash
 ./test/run-tests.sh      # 17 assertions; the committed logs/ are produced by these runs
+```
+
+[`test/run-rollback-stages.sh`](./test/run-rollback-stages.sh) goes further on
+the 4-service graph: for each of `service-a..d` it injects a deploy failure on
+**that** service and asserts that **all four** submodule remotes and the parent
+tag are restored — proving the rollback is correct no matter which stage fails.
+It also reports which artifacts were already deployed (immutable, not rolled
+back — the Feature 4/6 boundary).
+
+```bash
+./test/run-rollback-stages.sh    # 4 stages × full rollback verification
 ```

@@ -27,21 +27,31 @@ The skeleton has:
 
 ```
 skeleton/
-├── service-a/                ← independent Git repo (own bare remote)
-│   └── pom.xml (1.0.0-SNAPSHOT)
-├── service-b/                ← independent Git repo (own bare remote)
-│   ├── pom.xml (1.0.0-SNAPSHOT, depends on service-a:1.0.0-SNAPSHOT)
-│   └── …
-├── parent-app/               ← independent Git repo (own bare remote)
-│   ├── pom.xml (aggregator, <modules> = service-a, service-b)
+├── service-a/                ← independent Git repo (standalone)
+├── service-b/                ← independent Git repo (depends on service-a)
+├── service-c/                ← independent Git repo (depends on service-a)
+├── service-d/                ← independent Git repo (depends on service-b)
+├── parent-app/               ← independent Git repo
+│   ├── pom.xml (aggregator, <modules> = service-a..d)
 │   ├── .gitmodules
-│   └── (service-a, service-b mounted as submodules)
-└── .local/remote/{parent-app,service-a,service-b}.git
+│   └── (service-a..d mounted as submodules)
+└── .local/remote/{parent-app,service-a,service-b,service-c,service-d}.git
 ```
 
-The cross-repo Maven dependency `service-b → service-a` is deliberate: it
-makes the version-coordination problem visible in the simplest possible
-form.
+The cross-repo Maven dependencies are deliberate and form a small but real
+graph:
+
+```
+        service-a            (standalone)
+        /        \
+   service-b    service-c    (both depend on service-a — a "fork")
+       |
+   service-d                 (depends on service-b — chain d → b → a)
+```
+
+It exercises both shapes that make multi-repo coordination hard: two
+independent consumers of the same submodule, and a transitive chain that forces
+a topological release order (`a` before `b`/`c`, `b` before `d`).
 
 ## What unleash actually does, step by step
 
