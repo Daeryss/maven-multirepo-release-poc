@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.example.poc.multirepo</groupId>
+    <artifactId>parent-app</artifactId>
+    <version>1.0.1-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>Parent App (multi-repo aggregator)</name>
+    <description>Aggregator pom referencing service-a and service-b as Git submodules. Holds the cross-repo composition.</description>
+
+    <!--
+        Maven aggregator modules. From parent-app's perspective these *look*
+        like normal multi-module references, but the directories underneath
+        are independent Git repositories included via `git submodule`. That
+        gap between Maven's mental model (one tree) and Git's mental model
+        (many trees) is the heart of the multi-repo release problem.
+    -->
+    <modules>
+        <module>service-a</module>
+        <module>service-b</module>
+    </modules>
+
+    <scm>
+        <connection>scm:git:file://${project.basedir}/../.local/remote/parent-app.git</connection>
+        <developerConnection>scm:git:file://${project.basedir}/../.local/remote/parent-app.git</developerConnection>
+        <tag>HEAD</tag>
+    </scm>
+
+    <distributionManagement>
+        <repository>
+            <id>local-releases</id>
+            <url>file://${project.basedir}/../.local/maven-repo/releases</url>
+        </repository>
+        <snapshotRepository>
+            <id>local-snapshots</id>
+            <url>file://${project.basedir}/../.local/maven-repo/snapshots</url>
+        </snapshotRepository>
+    </distributionManagement>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>com.itemis.maven.plugins</groupId>
+                <artifactId>unleash-maven-plugin</artifactId>
+                <version>2.10.0</version>
+                <configuration>
+                    <enableLogTimestamps>true</enableLogTimestamps>
+                </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.itemis.maven.plugins</groupId>
+                        <artifactId>unleash-scm-provider-git</artifactId>
+                        <version>2.3.0</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+        </plugins>
+    </build>
+</project>

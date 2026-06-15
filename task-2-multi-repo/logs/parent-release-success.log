@@ -1,0 +1,212 @@
+[INFO] Scanning for projects...
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] Service A                                                          [jar]
+[INFO] Service B                                                          [jar]
+[INFO] Parent App (multi-repo aggregator)                                 [pom]
+[INFO] 
+[INFO] ----------------< com.example.poc.multirepo:parent-app >----------------
+[INFO] Building Parent App (multi-repo aggregator) 1.0.2-SNAPSHOT         [1/3]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- unleash:2.10.0:perform (default-cli) @ parent-app ---
+[INFO] WELD-000900: 2.3.3 (Final)
+[INFO] WELD-000101: Transactional services not available. Injection of @Inject UserTransaction not available. Transactional observers will be invoked synchronously.
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:/Users/dev/.m2/repository/com/google/guava/guava/23.0/guava-23.0.jar)
+WARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+[INFO] WELD-000716: Running in Servlet 2.x environment. Asynchronous request support is disabled.
+[INFO] WELD-000716: Running in Servlet 2.x environment. Asynchronous request support is disabled.
+[INFO] WELD-000411: Observer method [BackedAnnotatedMethod] private com.itemis.maven.plugins.cdi.AbstractCDIMojo.skipUnusedStepsFromBeanDiscovery(@Observes ProcessAnnotatedType<?>, BeanManager) receives events for all annotated types. Consider restricting events using @WithAnnotations or a generic type with bounds.
+[INFO] WELD-000716: Running in Servlet 2.x environment. Asynchronous request support is disabled.
+[INFO] 13:14:39,618  Constructing workflow for processing
+[INFO] 13:14:39,619  Goal 'unleash:perform' will use default workflow packaged with the plugin.
+[INFO] 13:14:39,619  Constructing workflow for processing
+[INFO] 13:14:39,619  Goal 'unleash:perform' will use default workflow packaged with the plugin.
+[INFO] WELD-ENV-002003: Weld SE container STATIC_INSTANCE initialized
+[INFO] Executing the standard workflow of the goal
+[INFO] 13:14:39,743  Stored SCM revision before project release: 3ac359f218964e48b9f2e130b2aea54f2fbc8a55
+[INFO] 13:14:39,744  Checking that the project modules do not reference SNAPSHOT parents that are not scheduled for release.
+[INFO] 13:14:39,744  Checking that none of the reactor projects contain SNAPSHOT dependencies.
+[INFO] 13:14:39,744  Checking that none of the reactor projects contains SNAPSHOT plugins.
+[INFO] 13:14:39,744  Checking that none of the reactor project's plugins contain SNAPSHOT dependencies.
+[INFO] 13:14:39,745  Calculating required versions for all modules.
+[INFO] 13:14:39,745  	Versions of module com.example.poc.multirepo:service-a:
+[INFO] 13:14:39,745  		PRE_RELEASE = 1.0.0-SNAPSHOT
+[INFO] 13:14:39,745  		RELEASE = 1.0.0
+[INFO] 13:14:39,745  		POST_RELEASE = 1.0.1-SNAPSHOT
+[INFO] 13:14:39,745  	Versions of module com.example.poc.multirepo:service-b:
+[INFO] 13:14:39,745  		PRE_RELEASE = 1.0.0-SNAPSHOT
+[INFO] 13:14:39,745  		RELEASE = 1.0.0
+[INFO] 13:14:39,745  		POST_RELEASE = 1.0.1-SNAPSHOT
+[INFO] 13:14:39,745  	Versions of module com.example.poc.multirepo:parent-app:
+[INFO] 13:14:39,745  		PRE_RELEASE = 1.0.2-SNAPSHOT
+[INFO] 13:14:39,746  		RELEASE = 1.0.2
+[INFO] 13:14:39,746  		POST_RELEASE = 1.0.3-SNAPSHOT
+[INFO] 13:14:39,746  Checking aether for already released artifacts of modules that are scheduled for release.
+[INFO] Downloading from cbridge-release: https://nexus.dev.spotwa.re/nexus/content/repositories/cbridge-release/com/example/poc/multirepo/parent-app/1.0.2/parent-app-1.0.2.pom
+[INFO] Downloading from central: https://repo.maven.apache.org/maven2/com/example/poc/multirepo/parent-app/1.0.2/parent-app-1.0.2.pom
+[WARNING] 13:14:40,997  	Local release artifacts are allowed but just for information, the following artifacts are already present in your local repository:
+[WARNING] 13:14:40,998  		com.example.poc.multirepo:service-a:pom:1.0.0
+[WARNING] 13:14:40,998  		com.example.poc.multirepo:service-b:pom:1.0.0
+[INFO] 13:14:40,998  Updating project modules with release versions
+[INFO] 13:14:41,033  Adding artifact-spy-plugin to the build configuration. This plugin is required to detect all artifacts that are produced by the release build for later installation and deployment.
+[INFO] 13:14:41,038  Starting release build.
+[INFO] Scanning for projects...
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] Service A                                                          [jar]
+[INFO] Service B                                                          [jar]
+[INFO] Parent App (multi-repo aggregator)                                 [pom]
+[INFO] 
+[INFO] ----------------< com.example.poc.multirepo:service-a >-----------------
+[INFO] Building Service A 1.0.0                                           [1/3]
+[INFO]   from service-a/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ service-a ---
+[INFO] 
+[INFO] --- resources:3.4.0:resources (default-resources) @ service-a ---
+[INFO] skip non existing resourceDirectory /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/service-a/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ service-a ---
+[INFO] Changes detected - recompiling the module! :source
+[INFO] Compiling 1 source file with javac [debug target 11] to target/classes
+[WARNING] location of system modules is not set in conjunction with -source 11
+  not setting the location of system modules may lead to class files that cannot run on JDK 11
+    --release 11 is recommended instead of -source 11 -target 11 because it sets the location of system modules automatically
+[INFO] 
+[INFO] --- resources:3.4.0:testResources (default-testResources) @ service-a ---
+[INFO] skip non existing resourceDirectory /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/service-a/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ service-a ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ service-a ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --- jar:3.5.0:jar (default-jar) @ service-a ---
+[INFO] Building jar: /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/service-a/target/service-a-1.0.0.jar
+[INFO] 
+[INFO] --- artifact-spy:1.0.6:spy (spy) @ service-a ---
+[INFO] 
+[INFO] ----------------< com.example.poc.multirepo:service-b >-----------------
+[INFO] Building Service B 1.0.0                                           [2/3]
+[INFO]   from service-b/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ service-b ---
+[INFO] 
+[INFO] --- resources:3.4.0:resources (default-resources) @ service-b ---
+[INFO] skip non existing resourceDirectory /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/service-b/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ service-b ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 1 source file with javac [debug target 11] to target/classes
+[WARNING] location of system modules is not set in conjunction with -source 11
+  not setting the location of system modules may lead to class files that cannot run on JDK 11
+    --release 11 is recommended instead of -source 11 -target 11 because it sets the location of system modules automatically
+[INFO] 
+[INFO] --- resources:3.4.0:testResources (default-testResources) @ service-b ---
+[INFO] skip non existing resourceDirectory /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/service-b/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ service-b ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ service-b ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --- jar:3.5.0:jar (default-jar) @ service-b ---
+[INFO] Building jar: /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/service-b/target/service-b-1.0.0.jar
+[INFO] 
+[INFO] --- artifact-spy:1.0.6:spy (spy) @ service-b ---
+[INFO] 
+[INFO] ----------------< com.example.poc.multirepo:parent-app >----------------
+[INFO] Building Parent App (multi-repo aggregator) 1.0.2                  [3/3]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ parent-app ---
+[INFO] Deleting /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/target
+[INFO] 
+[INFO] --- artifact-spy:1.0.6:spy (spy) @ parent-app ---
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary:
+[INFO] 
+[INFO] Service A 1.0.0 .................................... SUCCESS [  0.466 s]
+[INFO] Service B 1.0.0 .................................... SUCCESS [  0.031 s]
+[INFO] Parent App (multi-repo aggregator) 1.0.2 ........... SUCCESS [  0.002 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  0.532 s
+[INFO] Finished at: 2026-06-15T13:14:42+02:00
+[INFO] ------------------------------------------------------------------------
+[INFO] 13:14:42,098  Removing artifact-spy-plugin from build configuration.
+[INFO] 13:14:42,100  Checking remote SCM repository for changes. Initial revision was 3ac359f218964e48b9f2e130b2aea54f2fbc8a55
+[INFO] 13:14:42,100  Tagging local and remote SCM repositories.
+[INFO] 13:14:42,103  Git - Searching for Git tag '1.0.2'
+[INFO] 13:14:42,118  Git - Tagging local repository with '1.0.2'
+[INFO] 13:14:42,118  Git - Committing local changes.
+[INFO] 13:14:42,145  Git - Submodule 'service-a' committed. New revision is: d9991492c2b586d2cf0eca8ae78ee0522363a410
+[INFO] 13:14:42,179  Git - Submodule 'service-a' pushed to its remote.
+[INFO] 13:14:42,185  Git - Submodule 'service-b' committed. New revision is: e37377d17685affeedb2b2f449c50e708724707a
+[INFO] 13:14:42,199  Git - Submodule 'service-b' pushed to its remote.
+[INFO] 13:14:42,207  Git - Commit finished successfully. New revision is: 9a106fef63ad8e22cb080fd5859fd9dc44e38013
+[INFO] 13:14:42,226  Git - Tag creation finished successfully. New revision is: 3ac359f218964e48b9f2e130b2aea54f2fbc8a55
+[INFO] 13:14:42,226  Detecting all release artifacts that have been produced during the release build for later installation and deployment.
+[INFO] 13:14:42,227  Preparing project modules for next development cycle.
+[INFO] 13:14:42,232  Git - Committing local changes.
+[INFO] 13:14:42,239  Git - Submodule 'service-b' committed. New revision is: 48742b38178d94c7edafc6a235c46a81c53ebe79
+[INFO] 13:14:42,252  Git - Submodule 'service-b' pushed to its remote.
+[INFO] 13:14:42,257  Git - Submodule 'service-a' committed. New revision is: 1589e248351fe2266502088c923421741dc43473
+[INFO] 13:14:42,269  Git - Submodule 'service-a' pushed to its remote.
+[INFO] 13:14:42,275  Git - Pushing local changes to remote repository.
+[INFO] 13:14:42,276  Git - Updating local repository with remote changes.
+[INFO] 13:14:42,282  Git - Update finished successfully. New revision is: 15d2f074eb83d1652b29b02df3831cfe5c545c2b
+[INFO] 13:14:42,296  Git - Push finished successfully. New remote revision is: 15d2f074eb83d1652b29b02df3831cfe5c545c2b
+[INFO] 13:14:42,297  Git - Commit finished successfully. New revision is: 15d2f074eb83d1652b29b02df3831cfe5c545c2b
+[INFO] 13:14:42,297  Serializing the release metadata into file '/Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/target/releaseMetadata.properties'.
+[INFO] 13:14:42,298  Installing the release artifacts into the local repository.
+[INFO] Installing /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/target/unleash/service-b/pom.xml to /Users/dev/.m2/repository/com/example/poc/multirepo/service-b/1.0.0/service-b-1.0.0.pom
+[INFO] Installing /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/service-a/target/service-a-1.0.0.jar to /Users/dev/.m2/repository/com/example/poc/multirepo/service-a/1.0.0/service-a-1.0.0.jar
+[INFO] Installing /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/service-b/target/service-b-1.0.0.jar to /Users/dev/.m2/repository/com/example/poc/multirepo/service-b/1.0.0/service-b-1.0.0.jar
+[INFO] Installing /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/target/unleash/pom.xml to /Users/dev/.m2/repository/com/example/poc/multirepo/parent-app/1.0.2/parent-app-1.0.2.pom
+[INFO] Installing /Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/target/unleash/service-a/pom.xml to /Users/dev/.m2/repository/com/example/poc/multirepo/service-a/1.0.0/service-a-1.0.0.pom
+[INFO] 13:14:42,303  Deploying the release artifacts into the distribution repository
+[INFO] Uploading to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-b/1.0.0/service-b-1.0.0.pom
+[INFO] Uploaded to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-b/1.0.0/service-b-1.0.0.pom (3.0 kB at 1.5 MB/s)
+[INFO] Uploading to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-a/1.0.0/service-a-1.0.0.jar
+[INFO] Uploading to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-b/1.0.0/service-b-1.0.0.jar
+[INFO] Uploading to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/parent-app/1.0.2/parent-app-1.0.2.pom
+[INFO] Uploading to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-a/1.0.0/service-a-1.0.0.pom
+[INFO] Uploaded to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-b/1.0.0/service-b-1.0.0.jar (3.5 kB at 3.5 MB/s)
+[INFO] Uploaded to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-a/1.0.0/service-a-1.0.0.jar (3.0 kB at 3.0 MB/s)
+[INFO] Uploaded to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-a/1.0.0/service-a-1.0.0.pom (2.4 kB at 2.4 MB/s)
+[INFO] Uploaded to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/parent-app/1.0.2/parent-app-1.0.2.pom (2.5 kB at 2.5 MB/s)
+[INFO] Downloading from local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-b/maven-metadata.xml
+[INFO] Downloading from local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-a/maven-metadata.xml
+[INFO] Downloading from local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/parent-app/maven-metadata.xml
+[INFO] Uploading to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-b/maven-metadata.xml
+[INFO] Uploaded to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-b/maven-metadata.xml (314 B)
+[INFO] Uploading to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-a/maven-metadata.xml
+[INFO] Uploading to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/parent-app/maven-metadata.xml
+[INFO] Uploaded to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/service-a/maven-metadata.xml (314 B at 314 kB/s)
+[INFO] Uploaded to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton/parent-app/../.local/maven-repo/releases/com/example/poc/multirepo/parent-app/maven-metadata.xml (315 B)
+[INFO] WELD-ENV-002001: Weld SE container STATIC_INSTANCE shut down
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary:
+[INFO] 
+[INFO] Service A 1.0.1-SNAPSHOT ........................... SKIPPED
+[INFO] Service B 1.0.1-SNAPSHOT ........................... SKIPPED
+[INFO] Parent App (multi-repo aggregator) 1.0.3-SNAPSHOT .. SUCCESS [  3.174 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  3.226 s
+[INFO] Finished at: 2026-06-15T13:14:42+02:00
+[INFO] ------------------------------------------------------------------------

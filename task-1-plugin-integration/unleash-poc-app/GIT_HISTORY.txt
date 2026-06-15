@@ -1,0 +1,3 @@
+6a6f0e2 (HEAD -> main, origin/main) [unleash-maven-plugin] Preparation for next development cycle.
+d445872 (tag: 1.0.0) Preparation for tag creation (Tag name: '1.0.0').
+020d452 Initial POC for unleash-maven-plugin evaluation

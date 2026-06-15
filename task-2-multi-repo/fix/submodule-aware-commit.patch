@@ -1,0 +1,256 @@
+diff --git a/pom.xml b/pom.xml
+index 954b35c..ff1a11a 100644
+--- a/pom.xml
++++ b/pom.xml
+@@ -9,7 +9,7 @@
+ 
+   <groupId>com.itemis.maven.plugins</groupId>
+   <artifactId>unleash-scm-provider-git</artifactId>
+-  <version>2.3.0</version>
++  <version>2.3.0-submodule-aware</version>
+ 
+   <name>Unleash SCM Provider Git</name>
+   <description>The Git SCM provider for the Unleash Maven Plugin.</description>
+@@ -38,7 +38,7 @@
+   </issueManagement>
+ 
+   <properties>
+-    <version.java>1.6</version.java>
++    <version.java>1.8</version.java>
+     <version.jgit>5.0.2.201807311906-r</version.jgit>
+     <version.jsch>0.1.54</version.jsch>
+     <version.jsch-agentproxy>0.0.9</version.jsch-agentproxy>
+diff --git a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
+index f852cfd..de5ac23 100644
+--- a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
++++ b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
+@@ -3,8 +3,10 @@ package com.itemis.maven.plugins.unleash.scm.providers;
+ import java.io.ByteArrayOutputStream;
+ import java.io.File;
+ import java.io.IOException;
++import java.nio.charset.StandardCharsets;
+ import java.util.Collection;
+ import java.util.List;
++import java.util.Map;
+ import java.util.Set;
+ import java.util.logging.Level;
+ import java.util.logging.Logger;
+@@ -55,7 +57,10 @@ import com.google.common.base.MoreObjects;
+ import com.google.common.base.Objects;
+ import com.google.common.base.Optional;
+ import com.google.common.collect.Lists;
++import com.google.common.collect.Maps;
++import com.google.common.collect.Sets;
+ import com.google.common.io.Closeables;
++import com.google.common.io.Files;
+ import com.itemis.maven.plugins.unleash.scm.ScmException;
+ import com.itemis.maven.plugins.unleash.scm.ScmOperation;
+ import com.itemis.maven.plugins.unleash.scm.ScmProvider;
+@@ -310,6 +315,66 @@ public class ScmProviderGit implements ScmProvider {
+       this.log.fine(message.toString());
+     }
+ 
++    // --- BEGIN multi-repo (git submodule) support -----------------------------
++    // Some of the paths we are asked to commit may live inside a git submodule.
++    // The parent repository tracks a submodule only as a gitlink pointer, not as
++    // the files underneath it, so committing e.g. "service-a/pom.xml" into the
++    // parent index fails with "Entry not found by path". We therefore commit such
++    // changes inside the submodule's own repository first and then stage the
++    // updated gitlink pointer in the parent. When the working tree contains no
++    // submodules this whole block is a no-op and behaviour is identical to before.
++    Set<String> submodules = detectSubmodules();
++    List<String> updatedSubmodulePointers = Lists.newArrayList();
++    if (!submodules.isEmpty()) {
++      Map<String, List<String>> submoduleCommits = Maps.newLinkedHashMap();
++      if (request.commitAllChanges()) {
++        // commit every pending change inside each submodule (null => all changes)
++        for (String sub : submodules) {
++          submoduleCommits.put(sub, null);
++        }
++      } else {
++        for (String path : request.getPathsToCommit()) {
++          String sub = owningSubmodule(path, submodules);
++          if (sub != null) {
++            String internal = path.substring(sub.length()).replaceFirst("^/+", "");
++            List<String> internalPaths = submoduleCommits.get(sub);
++            if (internalPaths == null) {
++              internalPaths = Lists.newArrayList();
++              submoduleCommits.put(sub, internalPaths);
++            }
++            internalPaths.add(internal);
++          }
++        }
++      }
++      for (Map.Entry<String, List<String>> e : submoduleCommits.entrySet()) {
++        if (commitInSubmodule(e.getKey(), e.getValue(), request)) {
++          updatedSubmodulePointers.add(e.getKey());
++        }
++      }
++    }
++
++    // Build the effective list of paths to commit in the parent repository: every
++    // requested path that is NOT inside a submodule, plus the gitlink pointers of
++    // the submodules we just committed into.
++    List<String> parentPaths = Lists.newArrayList();
++    if (!request.commitAllChanges()) {
++      for (String path : request.getPathsToCommit()) {
++        if (owningSubmodule(path, submodules) == null) {
++          parentPaths.add(path);
++        }
++      }
++      parentPaths.addAll(updatedSubmodulePointers);
++      if (parentPaths.isEmpty()) {
++        // Everything we were asked to commit lived inside submodules; there is
++        // nothing left to record in the parent repository.
++        if (this.log.isLoggable(Level.INFO)) {
++          this.log.info(LOG_PREFIX + "All committed changes were inside submodules; nothing to commit in the parent.");
++        }
++        return request.push() ? getLatestRemoteRevision() : getLocalRevision();
++      }
++    }
++    // --- END multi-repo (git submodule) support -------------------------------
++
+     // add all changes to be committed (either everything or the specified paths)
+     AddCommand add = this.git.add();
+     if (request.commitAllChanges()) {
+@@ -321,7 +386,7 @@ public class ScmProviderGit implements ScmProvider {
+         }
+       }
+     } else {
+-      for (String path : request.getPathsToCommit()) {
++      for (String path : parentPaths) {
+         add.addFilepattern(path);
+       }
+     }
+@@ -336,7 +401,7 @@ public class ScmProviderGit implements ScmProvider {
+     if (request.commitAllChanges()) {
+       commit.setAll(true);
+     } else {
+-      for (String path : request.getPathsToCommit()) {
++      for (String path : parentPaths) {
+         commit.setOnly(path);
+       }
+     }
+@@ -363,6 +428,122 @@ public class ScmProviderGit implements ScmProvider {
+     return newRevision;
+   }
+ 
++  /**
++   * Reads the {@code .gitmodules} file at the root of the working directory and
++   * returns the set of submodule paths (relative to the working directory).
++   * Returns an empty set when the project has no submodules, in which case all
++   * submodule-aware logic in {@link #commit(CommitRequest)} becomes a no-op.
++   */
++  private Set<String> detectSubmodules() {
++    Set<String> paths = Sets.newLinkedHashSet();
++    File gitmodules = new File(this.workingDir, ".gitmodules");
++    if (!gitmodules.isFile()) {
++      return paths;
++    }
++    try {
++      for (String line : Files.readLines(gitmodules, StandardCharsets.UTF_8)) {
++        String trimmed = line.trim();
++        if (trimmed.startsWith("path")) {
++          int eq = trimmed.indexOf('=');
++          if (eq > 0) {
++            paths.add(trimmed.substring(eq + 1).trim());
++          }
++        }
++      }
++    } catch (IOException e) {
++      this.log.warning(LOG_PREFIX + "Could not read .gitmodules; treating project as single-repo. " + e.getMessage());
++    }
++    return paths;
++  }
++
++  /**
++   * Returns the submodule path that owns the given repository-relative path, or
++   * {@code null} if the path does not live inside any of the given submodules.
++   */
++  private String owningSubmodule(String path, Set<String> submodules) {
++    String normalized = path.replace('\\', '/');
++    for (String sub : submodules) {
++      if (normalized.equals(sub) || normalized.startsWith(sub + "/")) {
++        return sub;
++      }
++    }
++    return null;
++  }
++
++  /**
++   * Commits the given changes inside a submodule's own repository and pushes the
++   * submodule branch so that the gitlink the parent is about to record is
++   * reachable on the submodule's remote.
++   *
++   * @param submodulePath path of the submodule relative to the working directory.
++   * @param internalPaths paths to commit relative to the submodule root, or
++   *          {@code null} to commit every pending change in the submodule.
++   * @param request the original parent commit request (message/committer reused).
++   * @return {@code true} if a new commit was created (so the parent gitlink must
++   *         be updated), {@code false} if the submodule had nothing to commit.
++   */
++  private boolean commitInSubmodule(String submodulePath, List<String> internalPaths, CommitRequest request)
++      throws ScmException {
++    File submoduleDir = new File(this.workingDir, submodulePath);
++    Git submoduleGit = null;
++    try {
++      // A submodule's ".git" is a gitlink *file* (e.g. "gitdir: ../.git/modules/service-a"),
++      // not a directory, so Git.open() cannot find it. FileRepositoryBuilder.findGitDir()
++      // resolves that indirection and the linked work tree, exactly as initialize() does
++      // for the parent repository.
++      Repository submoduleRepo = new FileRepositoryBuilder().findGitDir(submoduleDir).build();
++      submoduleGit = Git.wrap(submoduleRepo);
++
++      AddCommand add = submoduleGit.add();
++      if (internalPaths == null) {
++        add.addFilepattern(".");
++      } else {
++        for (String p : internalPaths) {
++          add.addFilepattern(p);
++        }
++      }
++      add.call();
++
++      if (submoduleGit.status().call().isClean()) {
++        return false;
++      }
++
++      CommitCommand commit = submoduleGit.commit().setMessage(request.getMessage()).setCommitter(this.personIdent);
++      if (internalPaths == null) {
++        commit.setAll(true);
++      } else {
++        for (String p : internalPaths) {
++          commit.setOnly(p);
++        }
++      }
++      RevCommit result = commit.call();
++      if (this.log.isLoggable(Level.INFO)) {
++        this.log.info(LOG_PREFIX + "Submodule '" + submodulePath + "' committed. New revision is: " + result.getName());
++      }
++
++      // Push the submodule branch so the pointer the parent records is reachable
++      // on the submodule's remote. Coordinating this push atomically with the
++      // parent across all submodules (so a partial failure leaves no orphaned
++      // remote state) is the subject of a later feature.
++      PushCommand push = submoduleGit.push();
++      setAuthenticationDetails(push);
++      push.call();
++      if (this.log.isLoggable(Level.INFO)) {
++        this.log.info(LOG_PREFIX + "Submodule '" + submodulePath + "' pushed to its remote.");
++      }
++      return true;
++    } catch (IOException e) {
++      throw new ScmException(ScmOperation.COMMIT, "Unable to open submodule repository at '" + submodulePath + "'.", e);
++    } catch (GitAPIException e) {
++      throw new ScmException(ScmOperation.COMMIT,
++          "Unable to commit/push changes in submodule '" + submodulePath + "'.", e);
++    } finally {
++      if (submoduleGit != null) {
++        submoduleGit.close();
++      }
++    }
++  }
++
+   @Override
+   public String push(PushRequest request) throws ScmException {
+     if (this.log.isLoggable(Level.INFO)) {

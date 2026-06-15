@@ -1,0 +1,1 @@
+1.0.0  49432fd  [unleash-maven-plugin] Tag for release version 1.0.0 (base revision: 020d4528b184557be82ba990a6aed9a6cb1b2f92)

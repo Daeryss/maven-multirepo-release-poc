@@ -1,0 +1,129 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ------------------< com.example.poc:unleash-poc-app >-------------------
+[INFO] Building Unleash POC App 1.0.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- unleash:2.10.0:perform (default-cli) @ unleash-poc-app ---
+[INFO] WELD-000900: 2.3.3 (Final)
+[INFO] WELD-000101: Transactional services not available. Injection of @Inject UserTransaction not available. Transactional observers will be invoked synchronously.
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:/Users/dev/.m2/repository/com/google/guava/guava/23.0/guava-23.0.jar)
+WARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+[INFO] WELD-000716: Running in Servlet 2.x environment. Asynchronous request support is disabled.
+[INFO] WELD-000716: Running in Servlet 2.x environment. Asynchronous request support is disabled.
+[INFO] WELD-000411: Observer method [BackedAnnotatedMethod] private com.itemis.maven.plugins.cdi.AbstractCDIMojo.skipUnusedStepsFromBeanDiscovery(@Observes ProcessAnnotatedType<?>, BeanManager) receives events for all annotated types. Consider restricting events using @WithAnnotations or a generic type with bounds.
+[INFO] WELD-000716: Running in Servlet 2.x environment. Asynchronous request support is disabled.
+[INFO] 13:15:21,979  Constructing workflow for processing
+[INFO] 13:15:21,980  Goal 'unleash:perform' will use default workflow packaged with the plugin.
+[INFO] 13:15:21,980  Constructing workflow for processing
+[INFO] 13:15:21,980  Goal 'unleash:perform' will use default workflow packaged with the plugin.
+[INFO] WELD-ENV-002003: Weld SE container STATIC_INSTANCE initialized
+[INFO] Executing the standard workflow of the goal
+[INFO] 13:15:22,092  Stored SCM revision before project release: ca995237d0a343059208459b6942c733dc3eb7c6
+[INFO] 13:15:22,092  Checking that the project modules do not reference SNAPSHOT parents that are not scheduled for release.
+[INFO] 13:15:22,092  Checking that none of the reactor projects contain SNAPSHOT dependencies.
+[INFO] 13:15:22,092  Checking that none of the reactor projects contains SNAPSHOT plugins.
+[INFO] 13:15:22,093  Checking that none of the reactor project's plugins contain SNAPSHOT dependencies.
+[INFO] 13:15:22,093  Calculating required versions for all modules.
+[INFO] 13:15:22,093  	Versions of module com.example.poc:unleash-poc-app:
+[INFO] 13:15:22,093  		PRE_RELEASE = 1.0.0-SNAPSHOT
+[INFO] 13:15:22,093  		RELEASE = 1.0.0
+[INFO] 13:15:22,093  		POST_RELEASE = 1.0.1-SNAPSHOT
+[INFO] 13:15:22,093  Checking aether for already released artifacts of modules that are scheduled for release.
+[INFO] Downloading from cbridge-release: https://nexus.dev.spotwa.re/nexus/content/repositories/cbridge-release/com/example/poc/unleash-poc-app/1.0.0/unleash-poc-app-1.0.0.pom
+[INFO] Downloading from central: https://repo.maven.apache.org/maven2/com/example/poc/unleash-poc-app/1.0.0/unleash-poc-app-1.0.0.pom
+[INFO] 13:15:23,108  Updating project modules with release versions
+[INFO] 13:15:23,137  Adding artifact-spy-plugin to the build configuration. This plugin is required to detect all artifacts that are produced by the release build for later installation and deployment.
+[INFO] 13:15:23,139  Starting release build.
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ------------------< com.example.poc:unleash-poc-app >-------------------
+[INFO] Building Unleash POC App 1.0.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ unleash-poc-app ---
+[INFO] Deleting /Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/target
+[INFO] 
+[INFO] --- resources:3.4.0:resources (default-resources) @ unleash-poc-app ---
+[INFO] skip non existing resourceDirectory /Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ unleash-poc-app ---
+[INFO] Changes detected - recompiling the module! :source
+[INFO] Compiling 1 source file with javac [debug target 11] to target/classes
+[WARNING] location of system modules is not set in conjunction with -source 11
+  not setting the location of system modules may lead to class files that cannot run on JDK 11
+    --release 11 is recommended instead of -source 11 -target 11 because it sets the location of system modules automatically
+[INFO] 
+[INFO] --- resources:3.4.0:testResources (default-testResources) @ unleash-poc-app ---
+[INFO] skip non existing resourceDirectory /Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ unleash-poc-app ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 1 source file with javac [debug target 11] to target/test-classes
+[WARNING] location of system modules is not set in conjunction with -source 11
+  not setting the location of system modules may lead to class files that cannot run on JDK 11
+    --release 11 is recommended instead of -source 11 -target 11 because it sets the location of system modules automatically
+[INFO] 
+[INFO] --- surefire:3.2.2:test (default-test) @ unleash-poc-app ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.example.poc.GreeterTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.example.poc.GreeterTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- jar:3.5.0:jar (default-jar) @ unleash-poc-app ---
+[INFO] Building jar: /Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/target/unleash-poc-app-1.0.0.jar
+[INFO] 
+[INFO] --- artifact-spy:1.0.6:spy (spy) @ unleash-poc-app ---
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  0.706 s
+[INFO] Finished at: 2026-06-15T13:15:24+02:00
+[INFO] ------------------------------------------------------------------------
+[INFO] 13:15:24,365  Removing artifact-spy-plugin from build configuration.
+[INFO] 13:15:24,367  Checking remote SCM repository for changes. Initial revision was ca995237d0a343059208459b6942c733dc3eb7c6
+[INFO] 13:15:24,367  Tagging local and remote SCM repositories.
+[INFO] 13:15:24,368  Git - Searching for Git tag '1.0.0'
+[INFO] 13:15:24,384  Git - Tagging local repository with '1.0.0'
+[INFO] 13:15:24,385  Git - Committing local changes.
+[INFO] 13:15:24,408  Git - Commit finished successfully. New revision is: c8d3c9e92feb86f038ed092e79634feac08c1703
+[INFO] 13:15:24,450  Git - Tag creation finished successfully. New revision is: ca995237d0a343059208459b6942c733dc3eb7c6
+[INFO] 13:15:24,450  Detecting all release artifacts that have been produced during the release build for later installation and deployment.
+[INFO] 13:15:24,452  Preparing project modules for next development cycle.
+[INFO] 13:15:24,455  Git - Committing local changes.
+[INFO] 13:15:24,460  Git - Pushing local changes to remote repository.
+[INFO] 13:15:24,461  Git - Updating local repository with remote changes.
+[INFO] 13:15:24,468  Git - Update finished successfully. New revision is: 72f04530c9d883dae63be2aceb9235ff4b3e4403
+[INFO] 13:15:24,482  Git - Push finished successfully. New remote revision is: 72f04530c9d883dae63be2aceb9235ff4b3e4403
+[INFO] 13:15:24,483  Git - Commit finished successfully. New revision is: 72f04530c9d883dae63be2aceb9235ff4b3e4403
+[INFO] 13:15:24,483  Serializing the release metadata into file '/Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/target/releaseMetadata.properties'.
+[INFO] 13:15:24,483  Installing the release artifacts into the local repository.
+[INFO] Installing /Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/target/unleash/pom.xml to /Users/dev/.m2/repository/com/example/poc/unleash-poc-app/1.0.0/unleash-poc-app-1.0.0.pom
+[INFO] Installing /Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/target/unleash-poc-app-1.0.0.jar to /Users/dev/.m2/repository/com/example/poc/unleash-poc-app/1.0.0/unleash-poc-app-1.0.0.jar
+[INFO] 13:15:24,487  Deploying the release artifacts into the distribution repository
+[INFO] Uploading to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/.local/maven-repo/releases/com/example/poc/unleash-poc-app/1.0.0/unleash-poc-app-1.0.0.pom
+[INFO] Uploaded to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/.local/maven-repo/releases/com/example/poc/unleash-poc-app/1.0.0/unleash-poc-app-1.0.0.pom (3.7 kB at 1.2 MB/s)
+[INFO] Uploading to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/.local/maven-repo/releases/com/example/poc/unleash-poc-app/1.0.0/unleash-poc-app-1.0.0.jar
+[INFO] Uploaded to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/.local/maven-repo/releases/com/example/poc/unleash-poc-app/1.0.0/unleash-poc-app-1.0.0.jar (3.5 kB)
+[INFO] Downloading from local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/.local/maven-repo/releases/com/example/poc/unleash-poc-app/maven-metadata.xml
+[INFO] Uploading to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/.local/maven-repo/releases/com/example/poc/unleash-poc-app/maven-metadata.xml
+[INFO] Uploaded to local-releases: file:///Users/dev/Desktop/maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app/.local/maven-repo/releases/com/example/poc/unleash-poc-app/maven-metadata.xml (310 B)
+[INFO] WELD-ENV-002001: Weld SE container STATIC_INSTANCE shut down
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  3.025 s
+[INFO] Finished at: 2026-06-15T13:15:24+02:00
+[INFO] ------------------------------------------------------------------------
