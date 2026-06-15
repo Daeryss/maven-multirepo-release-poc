@@ -153,3 +153,11 @@ back — the Feature 4/6 boundary).
 ```bash
 ./test/run-rollback-stages.sh    # 4 stages × full rollback verification
 ```
+
+[`test/run-detached-head.sh`](./test/run-detached-head.sh) detaches every
+submodule HEAD (as `git clone --recurse-submodules` leaves them) and asserts the
+release still succeeds coherently — the `ensureOnBranch` robustness fix.
+
+```bash
+./test/run-detached-head.sh
+```

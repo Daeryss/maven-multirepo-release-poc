@@ -7,7 +7,7 @@ aggregator whose modules are `git submodule`s — and roll the submodules back
 cleanly if the release fails.
 
 - [`submodule-aware-commit.patch`](./submodule-aware-commit.patch) — the fix
-  (+260 / −2 in one file, plus a 2-line POM change).
+  (+353 / −2 in one file, plus a 2-line POM change).
 - [`build-fork.sh`](./build-fork.sh) — clones upstream @ `2.3.0`, applies the
   patch, installs `unleash-scm-provider-git:2.3.0-submodule-aware` to `~/.m2`.
 
@@ -27,9 +27,10 @@ commit live inside a submodule, and routes them correctly:
 1. **Partition** the requested paths into *parent-owned* paths and
    *submodule-owned* paths (grouped by submodule).
 2. For each touched submodule: open the submodule's **own** repository (resolving
-   the `.git` gitlink file via `FileRepositoryBuilder.findGitDir`), commit the
-   change *there*, and push the submodule branch so the commit is reachable on
-   its remote.
+   the `.git` gitlink file via `FileRepositoryBuilder.findGitDir`); if it is on a
+   detached HEAD (as after `git clone --recurse-submodules`), put it back on its
+   release branch first (`ensureOnBranch`); commit the change *there*, and push
+   the submodule branch so the commit is reachable on its remote.
 3. Back in the parent, stage the **updated gitlink pointer** (`git add service-a`)
    instead of the non-existent file path, and commit that alongside the parent's
    own changes.
@@ -107,7 +108,7 @@ by a durable journal so a crashed run can resume or compensate.**
 
 | Failure mode | Note |
 |---|---|
-| Submodule in **detached HEAD** | `commitInSubmodule` commits onto the current HEAD and pushes the current branch. The PoC's `git submodule add` leaves submodules on `main`, but a plain `git clone --recurse-submodules` leaves them detached — then the commit has no branch to push. This would break the *happy path*, so it is not an atomicity concern. **Untested assumption.** |
+| Submodule in **detached HEAD** | ✅ **Handled.** A submodule checked out by `git clone --recurse-submodules` sits on a detached HEAD; committing there then fails to push (`Nothing to push`). `ensureOnBranch` detects this and checks the submodule back onto its release branch (from `.gitmodules`, else `origin/HEAD`, else `main`/`master`) before committing. Verified by [`../test/run-detached-head.sh`](../test/run-detached-head.sh). |
 | Force-push vs revert on rollback | Hard-reset + force-push is honest for a commit pushed seconds earlier; on a long-lived shared branch a revert-commit would be safer. |
 
 ### Axis 3 — Concurrency / isolation
@@ -130,11 +131,9 @@ by a durable journal so a crashed run can resume or compensate.**
 
 Ordered by value-for-effort, with concrete entry points:
 
-1. **Detached-HEAD robustness (small, high-confidence).** In `commitInSubmodule`,
-   before committing, detect a detached HEAD and check out the submodule's tracked
-   branch (from `.gitmodules` `branch =`, else the remote's default). Removes the
-   single foot-gun that breaks the happy path outside atomicity. *Entry:
-   `ScmProviderGit.commitInSubmodule` + a small `ensureOnBranch` helper.*
+1. ~~**Detached-HEAD robustness.**~~ ✅ **Done** — `ensureOnBranch` in
+   `commitInSubmodule` checks a detached submodule back onto its release branch
+   before committing. Verified by [`../test/run-detached-head.sh`](../test/run-detached-head.sh).
 
 2. **Make the saga durable + idempotent (the real Feature 4 milestone).**
    - Persist the pre-release SHAs (`submodulePreReleaseRevisions`) to a state file

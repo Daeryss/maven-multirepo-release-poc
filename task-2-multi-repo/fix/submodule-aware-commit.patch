@@ -21,7 +21,7 @@ index 954b35c..ff1a11a 100644
      <version.jsch>0.1.54</version.jsch>
      <version.jsch-agentproxy>0.0.9</version.jsch-agentproxy>
 diff --git a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
-index f852cfd..7dc3ca6 100644
+index f852cfd..17b3909 100644
 --- a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 +++ b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 @@ -3,8 +3,10 @@ package com.itemis.maven.plugins.unleash.scm.providers;
@@ -35,7 +35,21 @@ index f852cfd..7dc3ca6 100644
  import java.util.Set;
  import java.util.logging.Level;
  import java.util.logging.Logger;
-@@ -55,7 +57,10 @@ import com.google.common.base.MoreObjects;
+@@ -32,11 +34,13 @@ import org.eclipse.jgit.api.errors.GitAPIException;
+ import org.eclipse.jgit.diff.DiffEntry;
+ import org.eclipse.jgit.diff.DiffFormatter;
+ import org.eclipse.jgit.lib.AnyObjectId;
++import org.eclipse.jgit.lib.ConfigConstants;
+ import org.eclipse.jgit.lib.Constants;
+ import org.eclipse.jgit.lib.ObjectId;
+ import org.eclipse.jgit.lib.PersonIdent;
+ import org.eclipse.jgit.lib.Ref;
+ import org.eclipse.jgit.lib.Repository;
++import org.eclipse.jgit.lib.StoredConfig;
+ import org.eclipse.jgit.merge.MergeStrategy;
+ import org.eclipse.jgit.revwalk.RevCommit;
+ import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
+@@ -55,7 +59,10 @@ import com.google.common.base.MoreObjects;
  import com.google.common.base.Objects;
  import com.google.common.base.Optional;
  import com.google.common.collect.Lists;
@@ -46,7 +60,7 @@ index f852cfd..7dc3ca6 100644
  import com.itemis.maven.plugins.unleash.scm.ScmException;
  import com.itemis.maven.plugins.unleash.scm.ScmOperation;
  import com.itemis.maven.plugins.unleash.scm.ScmProvider;
-@@ -94,6 +99,13 @@ public class ScmProviderGit implements ScmProvider {
+@@ -94,6 +101,13 @@ public class ScmProviderGit implements ScmProvider {
    private List<String> additionalThingsToPush;
    private GitUtil util;
  
@@ -60,7 +74,7 @@ index f852cfd..7dc3ca6 100644
    @Override
    public void initialize(final ScmProviderInitialization initialization) {
      this.log = initialization.getLogger().or(Logger.getLogger(ScmProvider.class.getName()));
-@@ -310,6 +322,66 @@ public class ScmProviderGit implements ScmProvider {
+@@ -310,6 +324,66 @@ public class ScmProviderGit implements ScmProvider {
        this.log.fine(message.toString());
      }
  
@@ -127,7 +141,7 @@ index f852cfd..7dc3ca6 100644
      // add all changes to be committed (either everything or the specified paths)
      AddCommand add = this.git.add();
      if (request.commitAllChanges()) {
-@@ -321,7 +393,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -321,7 +395,7 @@ public class ScmProviderGit implements ScmProvider {
          }
        }
      } else {
@@ -136,7 +150,7 @@ index f852cfd..7dc3ca6 100644
          add.addFilepattern(path);
        }
      }
-@@ -336,7 +408,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -336,7 +410,7 @@ public class ScmProviderGit implements ScmProvider {
      if (request.commitAllChanges()) {
        commit.setAll(true);
      } else {
@@ -145,7 +159,7 @@ index f852cfd..7dc3ca6 100644
          commit.setOnly(path);
        }
      }
-@@ -363,6 +435,186 @@ public class ScmProviderGit implements ScmProvider {
+@@ -363,6 +437,277 @@ public class ScmProviderGit implements ScmProvider {
      return newRevision;
    }
  
@@ -192,6 +206,89 @@ index f852cfd..7dc3ca6 100644
 +  }
 +
 +  /**
++   * Ensures a submodule's HEAD is on a branch (not detached) before we commit, so
++   * the resulting commit can actually be pushed. Submodules checked out by
++   * {@code git clone --recurse-submodules} sit on a detached HEAD at the recorded
++   * gitlink commit; a commit there cannot be pushed ("Nothing to push"). This
++   * (force-)creates the submodule's release branch at the current commit, wires
++   * its upstream to {@code origin}, and checks it out. No-op when already on a
++   * branch — so the common case is unchanged.
++   */
++  private void ensureOnBranch(Git submoduleGit, String submodulePath) throws IOException, GitAPIException {
++    Repository repo = submoduleGit.getRepository();
++    String fullBranch = repo.getFullBranch();
++    if (fullBranch != null && fullBranch.startsWith(Constants.R_HEADS)) {
++      return; // already on a branch
++    }
++    ObjectId head = repo.resolve(Constants.HEAD);
++    if (head == null) {
++      return; // nothing checked out — let the caller's add/commit surface any error
++    }
++    String branch = resolveSubmoduleBranch(submodulePath, repo);
++
++    // create-or-move the branch onto the current (gitlink) commit, then check it out
++    submoduleGit.branchCreate().setName(branch).setStartPoint(head.getName()).setForce(true).call();
++    StoredConfig config = repo.getConfig();
++    config.setString(ConfigConstants.CONFIG_BRANCH_SECTION, branch, ConfigConstants.CONFIG_KEY_REMOTE,
++        Constants.DEFAULT_REMOTE_NAME);
++    config.setString(ConfigConstants.CONFIG_BRANCH_SECTION, branch, ConfigConstants.CONFIG_KEY_MERGE,
++        Constants.R_HEADS + branch);
++    config.save();
++    submoduleGit.checkout().setName(branch).call();
++
++    if (this.log.isLoggable(Level.INFO)) {
++      this.log.info(LOG_PREFIX + "Submodule '" + submodulePath
++          + "' was on a detached HEAD; checked out release branch '" + branch + "'.");
++    }
++  }
++
++  /**
++   * Picks the branch a submodule should be released on: the {@code branch = ...}
++   * pinned in {@code .gitmodules} if present, else the remote's default branch
++   * ({@code refs/remotes/origin/HEAD}), else an existing {@code origin/main} or
++   * {@code origin/master}, else {@code main}.
++   */
++  private String resolveSubmoduleBranch(String submodulePath, Repository repo) {
++    File gitmodules = new File(this.workingDir, ".gitmodules");
++    if (gitmodules.isFile()) {
++      try {
++        boolean inSection = false;
++        for (String line : Files.readLines(gitmodules, StandardCharsets.UTF_8)) {
++          String trimmed = line.trim();
++          if (trimmed.startsWith("[submodule")) {
++            inSection = trimmed.contains("\"" + submodulePath + "\"");
++          } else if (inSection && trimmed.startsWith("branch")) {
++            int eq = trimmed.indexOf('=');
++            if (eq > 0) {
++              return trimmed.substring(eq + 1).trim();
++            }
++          }
++        }
++      } catch (IOException e) {
++        // fall through to remote-based detection
++      }
++    }
++    String remotePrefix = Constants.R_REMOTES + Constants.DEFAULT_REMOTE_NAME + "/";
++    try {
++      Ref originHead = repo.exactRef(remotePrefix + Constants.HEAD);
++      if (originHead != null && originHead.isSymbolic()) {
++        String target = originHead.getTarget().getName();
++        if (target.startsWith(remotePrefix)) {
++          return target.substring(remotePrefix.length());
++        }
++      }
++      for (String candidate : new String[] { "main", Constants.MASTER }) {
++        if (repo.exactRef(remotePrefix + candidate) != null) {
++          return candidate;
++        }
++      }
++    } catch (IOException e) {
++      // fall through to default
++    }
++    return "main";
++  }
++
++  /**
 +   * Commits the given changes inside a submodule's own repository and pushes the
 +   * submodule branch so that the gitlink the parent is about to record is
 +   * reachable on the submodule's remote.
@@ -214,6 +311,14 @@ index f852cfd..7dc3ca6 100644
 +      // for the parent repository.
 +      Repository submoduleRepo = new FileRepositoryBuilder().findGitDir(submoduleDir).build();
 +      submoduleGit = Git.wrap(submoduleRepo);
++
++      // A submodule checked out by `git clone --recurse-submodules` sits on a
++      // *detached HEAD* at the recorded gitlink commit. Committing there works,
++      // but the subsequent push has no current branch and fails with
++      // "Nothing to push" — leaving the parent pointing at a commit that never
++      // reaches the submodule's remote. Put the submodule back on its branch
++      // first so the commit lands on a branch that can be pushed.
++      ensureOnBranch(submoduleGit, submodulePath);
 +
 +      AddCommand add = submoduleGit.add();
 +      if (internalPaths == null) {
@@ -332,7 +437,7 @@ index f852cfd..7dc3ca6 100644
    @Override
    public String push(PushRequest request) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
-@@ -895,6 +1147,12 @@ public class ScmProviderGit implements ScmProvider {
+@@ -895,6 +1240,12 @@ public class ScmProviderGit implements ScmProvider {
        this.log.info(LOG_PREFIX + "Reverting Git commits");
      }
  
