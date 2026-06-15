@@ -7,7 +7,7 @@
 [INFO] Parent App (multi-repo aggregator)                                 [pom]
 [INFO] 
 [INFO] ----------------< com.example.poc.multirepo:parent-app >----------------
-[INFO] Building Parent App (multi-repo aggregator) 1.0.3-SNAPSHOT         [1/3]
+[INFO] Building Parent App (multi-repo aggregator) 1.0.0-SNAPSHOT         [1/3]
 [INFO]   from pom.xml
 [INFO] --------------------------------[ pom ]---------------------------------
 [INFO] 
@@ -22,39 +22,40 @@ WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
 [INFO] WELD-000716: Running in Servlet 2.x environment. Asynchronous request support is disabled.
 [INFO] WELD-000411: Observer method [BackedAnnotatedMethod] private com.itemis.maven.plugins.cdi.AbstractCDIMojo.skipUnusedStepsFromBeanDiscovery(@Observes ProcessAnnotatedType<?>, BeanManager) receives events for all annotated types. Consider restricting events using @WithAnnotations or a generic type with bounds.
 [INFO] WELD-000716: Running in Servlet 2.x environment. Asynchronous request support is disabled.
-[INFO] 13:14:54,898  Constructing workflow for processing
-[INFO] 13:14:54,898  Goal 'unleash:perform' will use default workflow packaged with the plugin.
-[INFO] 13:14:54,899  Constructing workflow for processing
-[INFO] 13:14:54,899  Goal 'unleash:perform' will use default workflow packaged with the plugin.
+[INFO] 22:40:24,894  Constructing workflow for processing
+[INFO] 22:40:24,894  Goal 'unleash:perform' will use default workflow packaged with the plugin.
+[INFO] 22:40:24,895  Constructing workflow for processing
+[INFO] 22:40:24,895  Goal 'unleash:perform' will use default workflow packaged with the plugin.
 [INFO] WELD-ENV-002003: Weld SE container STATIC_INSTANCE initialized
 [INFO] Executing the standard workflow of the goal
-[INFO] 13:14:55,017  Stored SCM revision before project release: 458c53100d4a2e679716daed3f26461be3088c16
-[INFO] 13:14:55,017  Checking that the project modules do not reference SNAPSHOT parents that are not scheduled for release.
-[INFO] 13:14:55,017  Checking that none of the reactor projects contain SNAPSHOT dependencies.
-[INFO] 13:14:55,017  Checking that none of the reactor projects contains SNAPSHOT plugins.
-[INFO] 13:14:55,018  Checking that none of the reactor project's plugins contain SNAPSHOT dependencies.
-[INFO] 13:14:55,018  Calculating required versions for all modules.
-[INFO] 13:14:55,018  	Versions of module com.example.poc.multirepo:service-a:
-[INFO] 13:14:55,018  		PRE_RELEASE = 1.0.0-SNAPSHOT
-[INFO] 13:14:55,018  		RELEASE = 1.0.0
-[INFO] 13:14:55,019  		POST_RELEASE = 1.0.1-SNAPSHOT
-[INFO] 13:14:55,019  	Versions of module com.example.poc.multirepo:service-b:
-[INFO] 13:14:55,019  		PRE_RELEASE = 1.0.0-SNAPSHOT
-[INFO] 13:14:55,019  		RELEASE = 1.0.0
-[INFO] 13:14:55,019  		POST_RELEASE = 1.0.1-SNAPSHOT
-[INFO] 13:14:55,019  	Versions of module com.example.poc.multirepo:parent-app:
-[INFO] 13:14:55,019  		PRE_RELEASE = 1.0.3-SNAPSHOT
-[INFO] 13:14:55,019  		RELEASE = 1.0.3
-[INFO] 13:14:55,019  		POST_RELEASE = 1.0.4-SNAPSHOT
-[INFO] 13:14:55,019  Checking aether for already released artifacts of modules that are scheduled for release.
-[INFO] Downloading from cbridge-release: https://nexus.dev.spotwa.re/nexus/content/repositories/cbridge-release/com/example/poc/multirepo/parent-app/1.0.3/parent-app-1.0.3.pom
-[INFO] Downloading from central: https://repo.maven.apache.org/maven2/com/example/poc/multirepo/parent-app/1.0.3/parent-app-1.0.3.pom
-[WARNING] 13:14:58,852  	Local release artifacts are allowed but just for information, the following artifacts are already present in your local repository:
-[WARNING] 13:14:58,852  		com.example.poc.multirepo:service-a:pom:1.0.0
-[WARNING] 13:14:58,853  		com.example.poc.multirepo:service-b:pom:1.0.0
-[INFO] 13:14:58,853  Updating project modules with release versions
-[INFO] 13:14:58,885  Adding artifact-spy-plugin to the build configuration. This plugin is required to detect all artifacts that are produced by the release build for later installation and deployment.
-[INFO] 13:14:58,889  Starting release build.
+[INFO] 22:40:25,040  Stored SCM revision before project release: de944ea1d4085f1bb1c32a960040d003368ebfed
+[INFO] 22:40:25,040  Checking that the project modules do not reference SNAPSHOT parents that are not scheduled for release.
+[INFO] 22:40:25,040  Checking that none of the reactor projects contain SNAPSHOT dependencies.
+[INFO] 22:40:25,040  Checking that none of the reactor projects contains SNAPSHOT plugins.
+[INFO] 22:40:25,041  Checking that none of the reactor project's plugins contain SNAPSHOT dependencies.
+[INFO] 22:40:25,041  Calculating required versions for all modules.
+[INFO] 22:40:25,041  	Versions of module com.example.poc.multirepo:service-a:
+[INFO] 22:40:25,041  		PRE_RELEASE = 1.0.0-SNAPSHOT
+[INFO] 22:40:25,041  		RELEASE = 1.0.0
+[INFO] 22:40:25,041  		POST_RELEASE = 1.0.1-SNAPSHOT
+[INFO] 22:40:25,041  	Versions of module com.example.poc.multirepo:service-b:
+[INFO] 22:40:25,041  		PRE_RELEASE = 1.0.0-SNAPSHOT
+[INFO] 22:40:25,041  		RELEASE = 1.0.0
+[INFO] 22:40:25,041  		POST_RELEASE = 1.0.1-SNAPSHOT
+[INFO] 22:40:25,042  	Versions of module com.example.poc.multirepo:parent-app:
+[INFO] 22:40:25,042  		PRE_RELEASE = 1.0.0-SNAPSHOT
+[INFO] 22:40:25,042  		RELEASE = 1.0.0
+[INFO] 22:40:25,042  		POST_RELEASE = 1.0.1-SNAPSHOT
+[INFO] 22:40:25,042  Checking aether for already released artifacts of modules that are scheduled for release.
+[INFO] Downloading from cbridge-release: https://nexus.dev.spotwa.re/nexus/content/repositories/cbridge-release/com/example/poc/multirepo/service-a/1.0.0/service-a-1.0.0.pom
+[INFO] Downloading from central: https://repo.maven.apache.org/maven2/com/example/poc/multirepo/service-a/1.0.0/service-a-1.0.0.pom
+[INFO] Downloading from cbridge-release: https://nexus.dev.spotwa.re/nexus/content/repositories/cbridge-release/com/example/poc/multirepo/service-b/1.0.0/service-b-1.0.0.pom
+[INFO] Downloading from central: https://repo.maven.apache.org/maven2/com/example/poc/multirepo/service-b/1.0.0/service-b-1.0.0.pom
+[INFO] Downloading from cbridge-release: https://nexus.dev.spotwa.re/nexus/content/repositories/cbridge-release/com/example/poc/multirepo/parent-app/1.0.0/parent-app-1.0.0.pom
+[INFO] Downloading from central: https://repo.maven.apache.org/maven2/com/example/poc/multirepo/parent-app/1.0.0/parent-app-1.0.0.pom
+[INFO] 22:40:55,708  Updating project modules with release versions
+[INFO] 22:40:55,746  Adding artifact-spy-plugin to the build configuration. This plugin is required to detect all artifacts that are produced by the release build for later installation and deployment.
+[INFO] 22:40:55,751  Starting release build.
 [INFO] Scanning for projects...
 [INFO] ------------------------------------------------------------------------
 [INFO] Reactor Build Order:
@@ -126,7 +127,7 @@ WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
 [INFO] --- artifact-spy:1.0.6:spy (spy) @ service-b ---
 [INFO] 
 [INFO] ----------------< com.example.poc.multirepo:parent-app >----------------
-[INFO] Building Parent App (multi-repo aggregator) 1.0.3                  [3/3]
+[INFO] Building Parent App (multi-repo aggregator) 1.0.0                  [3/3]
 [INFO]   from pom.xml
 [INFO] --------------------------------[ pom ]---------------------------------
 [INFO] 
@@ -135,28 +136,28 @@ WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
 [INFO] 
 [INFO] --- artifact-spy:1.0.6:spy (spy) @ parent-app ---
 [INFO] ------------------------------------------------------------------------
-[INFO] Reactor Summary:
+[INFO] Reactor Summary for Parent App (multi-repo aggregator) 1.0.0:
 [INFO] 
-[INFO] Service A 1.0.0 .................................... SUCCESS [  0.419 s]
-[INFO] Service B 1.0.0 .................................... SUCCESS [  0.030 s]
-[INFO] Parent App (multi-repo aggregator) 1.0.3 ........... SUCCESS [  0.002 s]
+[INFO] Service A .......................................... SUCCESS [  0.470 s]
+[INFO] Service B .......................................... SUCCESS [  0.037 s]
+[INFO] Parent App (multi-repo aggregator) ................. SUCCESS [  0.002 s]
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
-[INFO] Total time:  0.483 s
-[INFO] Finished at: 2026-06-15T13:14:59+02:00
+[INFO] Total time:  0.546 s
+[INFO] Finished at: 2026-06-15T22:40:56+02:00
 [INFO] ------------------------------------------------------------------------
-[INFO] 13:14:59,886  Removing artifact-spy-plugin from build configuration.
-[INFO] 13:14:59,888  Checking remote SCM repository for changes. Initial revision was 458c53100d4a2e679716daed3f26461be3088c16
-[INFO] 13:14:59,888  Tagging local and remote SCM repositories.
-[INFO] 13:14:59,890  Git - Searching for Git tag '1.0.3'
-[INFO] 13:14:59,904  Git - Tagging local repository with '1.0.3'
-[INFO] 13:14:59,904  Git - Committing local changes.
-[INFO] 13:14:59,933  Git - Commit finished successfully. New revision is: 657165e874e1202d6f8c3e3d3dc7e5a8f1722fc4
-[INFO] 13:14:59,972  Git - Tag creation finished successfully. New revision is: 458c53100d4a2e679716daed3f26461be3088c16
-[INFO] 13:14:59,972  Detecting all release artifacts that have been produced during the release build for later installation and deployment.
-[INFO] 13:14:59,973  Preparing project modules for next development cycle.
-[INFO] 13:14:59,978  Git - Committing local changes.
+[INFO] 22:40:56,904  Removing artifact-spy-plugin from build configuration.
+[INFO] 22:40:56,907  Checking remote SCM repository for changes. Initial revision was de944ea1d4085f1bb1c32a960040d003368ebfed
+[INFO] 22:40:56,907  Tagging local and remote SCM repositories.
+[INFO] 22:40:56,909  Git - Searching for Git tag '1.0.0'
+[INFO] 22:40:56,922  Git - Tagging local repository with '1.0.0'
+[INFO] 22:40:56,922  Git - Committing local changes.
+[INFO] 22:40:56,951  Git - Commit finished successfully. New revision is: 439638ee3a3019927d2f0851cc6a2b15169c71b9
+[INFO] 22:40:56,992  Git - Tag creation finished successfully. New revision is: de944ea1d4085f1bb1c32a960040d003368ebfed
+[INFO] 22:40:56,992  Detecting all release artifacts that have been produced during the release build for later installation and deployment.
+[INFO] 22:40:56,994  Preparing project modules for next development cycle.
+[INFO] 22:40:56,999  Git - Committing local changes.
 [ERROR] An exception was caught while processing the workflow step with id 'setDevVersion'.
 org.eclipse.jgit.api.errors.JGitInternalException: Entry not found by path: service-a/pom.xml
     at org.eclipse.jgit.api.CommitCommand.createTemporaryIndex (CommitCommand.java:467)
@@ -193,25 +194,25 @@ org.eclipse.jgit.api.errors.JGitInternalException: Entry not found by path: serv
     at org.codehaus.plexus.classworlds.launcher.Launcher.mainWithExitCode (Launcher.java:361)
     at org.codehaus.plexus.classworlds.launcher.Launcher.main (Launcher.java:314)
 [INFO] Rolling back after execution errors - please find the error messages and stack traces above.
-[INFO] 13:14:59,985  Rollback of all pom changes necessary for setting of the development version as well as reverting any made SCM commits.
-[INFO] 13:14:59,985  Rollback of SCM tag creation and POM modifications due to a processing exception.
-[INFO] 13:14:59,986  Git - Searching for Git tag '1.0.3'
-[INFO] 13:14:59,987  Git - Deleting Git tag
-[INFO] 13:14:59,987  Git - Searching for Git tag '1.0.3'
-[INFO] 13:14:59,992  Rollback of artifact-spy-plugin addition to the build configuration.
-[INFO] 13:14:59,993  Rollback of release version updating for all project modules
+[INFO] 22:40:57,005  Rollback of all pom changes necessary for setting of the development version as well as reverting any made SCM commits.
+[INFO] 22:40:57,006  Rollback of SCM tag creation and POM modifications due to a processing exception.
+[INFO] 22:40:57,006  Git - Searching for Git tag '1.0.0'
+[INFO] 22:40:57,007  Git - Deleting Git tag
+[INFO] 22:40:57,008  Git - Searching for Git tag '1.0.0'
+[INFO] 22:40:57,013  Rollback of artifact-spy-plugin addition to the build configuration.
+[INFO] 22:40:57,014  Rollback of release version updating for all project modules
 [INFO] WELD-ENV-002001: Weld SE container STATIC_INSTANCE shut down
 [INFO] ------------------------------------------------------------------------
-[INFO] Reactor Summary:
+[INFO] Reactor Summary for Parent App (multi-repo aggregator) 1.0.1-SNAPSHOT:
 [INFO] 
-[INFO] Service A 1.0.1-SNAPSHOT ........................... SKIPPED
-[INFO] Service B 1.0.1-SNAPSHOT ........................... SKIPPED
-[INFO] Parent App (multi-repo aggregator) 1.0.4-SNAPSHOT .. FAILURE [  5.589 s]
+[INFO] Service A .......................................... SKIPPED
+[INFO] Service B .......................................... SKIPPED
+[INFO] Parent App (multi-repo aggregator) ................. FAILURE [ 32.672 s]
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD FAILURE
 [INFO] ------------------------------------------------------------------------
-[INFO] Total time:  5.642 s
-[INFO] Finished at: 2026-06-15T13:14:59+02:00
+[INFO] Total time:  32.728 s
+[INFO] Finished at: 2026-06-15T22:40:57+02:00
 [INFO] ------------------------------------------------------------------------
 [ERROR] Failed to execute goal com.itemis.maven.plugins:unleash-maven-plugin:2.10.0:perform (default-cli) on project parent-app: Execution default-cli of goal com.itemis.maven.plugins:unleash-maven-plugin:2.10.0:perform failed: Entry not found by path: service-a/pom.xml -> [Help 1]
 [ERROR] 

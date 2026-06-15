@@ -41,6 +41,7 @@ It is organised in two parts:
 │   ├── REQUIREMENTS.md                    ← the six features real multi-repo needs
 │   ├── fix/                               ← 🛠️ the submodule-aware fix (patch + build)
 │   ├── RUNBOOK.md · DEMO_TASK2.md · demo/  ← reproduction + guided demo
+│   ├── test/run-tests.sh                   ← self-asserting integration suite (17 assertions)
 │   ├── logs/parent-release-attempt.log     ← evidence of the deterministic failure
 │   ├── logs/parent-release-success.log     ← evidence of the release after the fix
 │   └── skeleton/                          ← parent + 2 submodules PoC + bootstrap.sh
@@ -122,6 +123,16 @@ cd task-2-multi-repo
 
 # 2. build the submodule-aware fix and run a green release (one step does it all)
 ./demo/06-apply-fix-and-release.sh
+
+# 3. roll back a failed release (inject a deploy failure)
+./demo/07-rollback-on-failure.sh
+```
+
+Or run the whole thing as an asserting test suite (stock fails → fix releases →
+fix rolls back; 17 assertions, non-zero exit on any mismatch):
+
+```bash
+./task-2-multi-repo/test/run-tests.sh
 ```
 
 ## A note on AI assistance

@@ -123,3 +123,17 @@ submodule remotes and the parent tag are restored to their pre-release state
 See [`fix/README.md`](./fix/README.md) for how the fix works and exactly where
 its guarantees end (true cross-repo atomicity and submodule tagging are later
 features, spelled out — not silently assumed).
+
+## Tests
+
+[`test/run-tests.sh`](./test/run-tests.sh) is a self-asserting integration suite
+that drives the real Maven + unleash + JGit + submodule stack and exits non-zero
+on any mismatch — three tests: **(A)** the stock plugin fails with the JGit
+submodule-path error, **(B)** the fix produces a green, coherent release (tag
+pointers reachable on submodule remotes; `service-b` depends on the released
+`service-a`), **(C)** an injected deploy failure rolls every submodule and the
+parent tag back to their pre-release state.
+
+```bash
+./test/run-tests.sh      # 17 assertions; the committed logs/ are produced by these runs
+```
