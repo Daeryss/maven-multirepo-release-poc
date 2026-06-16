@@ -140,7 +140,9 @@ itself, which `burnGuard` guards against reuse.
 
 ### Feature-completeness (not reliability)
 
-- **Submodule tagging** — only the parent is tagged; submodules are released as commits.
+- **Submodule tagging** — ✅ done: each submodule is tagged in its own repo as
+  `<submodule>-<tag>` (e.g. `service-a-1.0.0`) at the released commit, deferred
+  under atomic mode and rolled back on failure (`test/run-submodule-tags.sh`).
 - **Nested submodules** — only top-level `.gitmodules` entries are handled.
 
 > Cyclic dependency graphs are **not** in any of these tables: Maven rejects a
@@ -182,7 +184,9 @@ Ordered by value-for-effort, with concrete entry points:
    bare push; add an advisory lock around a release. *Entry: `commitInSubmodule`
    push call + a lockfile in the parent repo.*
 
-5. **Submodule tagging / nested submodules.** Completeness once the above land.
+5. **Nested submodules.** Only top-level `.gitmodules` entries are handled today.
+   (Submodule tagging — once a roadmap item here — is now implemented; see the
+   feature-completeness note above and `test/run-submodule-tags.sh`.)
 
 ## How to run
 

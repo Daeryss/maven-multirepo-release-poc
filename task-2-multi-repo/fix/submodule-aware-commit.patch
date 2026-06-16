@@ -21,7 +21,7 @@ index 954b35c..ff1a11a 100644
      <version.jsch>0.1.54</version.jsch>
      <version.jsch-agentproxy>0.0.9</version.jsch-agentproxy>
 diff --git a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
-index f852cfd..b95998a 100644
+index f852cfd..d5a5c01 100644
 --- a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 +++ b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 @@ -3,8 +3,10 @@ package com.itemis.maven.plugins.unleash.scm.providers;
@@ -35,7 +35,7 @@ index f852cfd..b95998a 100644
  import java.util.Set;
  import java.util.logging.Level;
  import java.util.logging.Logger;
-@@ -32,11 +34,13 @@ import org.eclipse.jgit.api.errors.GitAPIException;
+@@ -32,16 +34,19 @@ import org.eclipse.jgit.api.errors.GitAPIException;
  import org.eclipse.jgit.diff.DiffEntry;
  import org.eclipse.jgit.diff.DiffFormatter;
  import org.eclipse.jgit.lib.AnyObjectId;
@@ -49,7 +49,13 @@ index f852cfd..b95998a 100644
  import org.eclipse.jgit.merge.MergeStrategy;
  import org.eclipse.jgit.revwalk.RevCommit;
  import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
-@@ -55,7 +59,10 @@ import com.google.common.base.MoreObjects;
+ import org.eclipse.jgit.transport.CredentialsProvider;
+ import org.eclipse.jgit.transport.PushResult;
++import org.eclipse.jgit.transport.RefSpec;
+ import org.eclipse.jgit.transport.RemoteRefUpdate;
+ import org.eclipse.jgit.transport.RemoteRefUpdate.Status;
+ import org.eclipse.jgit.transport.SshSessionFactory;
+@@ -55,7 +60,10 @@ import com.google.common.base.MoreObjects;
  import com.google.common.base.Objects;
  import com.google.common.base.Optional;
  import com.google.common.collect.Lists;
@@ -60,7 +66,7 @@ index f852cfd..b95998a 100644
  import com.itemis.maven.plugins.unleash.scm.ScmException;
  import com.itemis.maven.plugins.unleash.scm.ScmOperation;
  import com.itemis.maven.plugins.unleash.scm.ScmProvider;
-@@ -94,11 +101,30 @@ public class ScmProviderGit implements ScmProvider {
+@@ -94,11 +102,36 @@ public class ScmProviderGit implements ScmProvider {
    private List<String> additionalThingsToPush;
    private GitUtil util;
  
@@ -77,6 +83,12 @@ index f852cfd..b95998a 100644
 +  // that a re-initialize() does not lose recorded state mid-release.
 +  private final Map<String, String> submodulePreReleaseRevisions = Maps.newLinkedHashMap();
 +
++  // Multi-repo tagging state (Feature 4 / scope #4 + #16): submodule path -> the
++  // tag name created inside that submodule's own repository (e.g. "service-a-1.0.0").
++  // Populated by tagSubmodules() and consumed by rollbackSubmodules() so a failed
++  // release also deletes the orphaned submodule tags (local + remote).
++  private final Map<String, String> submoduleTags = Maps.newLinkedHashMap();
++
 +  private static final int ROLLBACK_PUSH_ATTEMPTS = 3;
 +
    @Override
@@ -91,7 +103,7 @@ index f852cfd..b95998a 100644
  
      if (this.workingDir.exists() && this.workingDir.isDirectory() && this.workingDir.list().length > 0) {
        try {
-@@ -310,6 +336,66 @@ public class ScmProviderGit implements ScmProvider {
+@@ -310,6 +343,66 @@ public class ScmProviderGit implements ScmProvider {
        this.log.fine(message.toString());
      }
  
@@ -158,7 +170,7 @@ index f852cfd..b95998a 100644
      // add all changes to be committed (either everything or the specified paths)
      AddCommand add = this.git.add();
      if (request.commitAllChanges()) {
-@@ -321,7 +407,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -321,7 +414,7 @@ public class ScmProviderGit implements ScmProvider {
          }
        }
      } else {
@@ -167,7 +179,7 @@ index f852cfd..b95998a 100644
          add.addFilepattern(path);
        }
      }
-@@ -336,7 +422,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -336,7 +429,7 @@ public class ScmProviderGit implements ScmProvider {
      if (request.commitAllChanges()) {
        commit.setAll(true);
      } else {
@@ -176,7 +188,7 @@ index f852cfd..b95998a 100644
          commit.setOnly(path);
        }
      }
-@@ -349,7 +435,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -349,7 +442,7 @@ public class ScmProviderGit implements ScmProvider {
        throw new ScmException(ScmOperation.DELETE_TAG, "Could not commit chanhes of local repository.", e);
      }
  
@@ -185,7 +197,7 @@ index f852cfd..b95998a 100644
        PushRequest pr = PushRequest.builder().mergeStrategy(request.getMergeStrategy())
            .mergeClient(request.getMergeClient().orNull()).build();
        push(pr);
-@@ -363,6 +449,308 @@ public class ScmProviderGit implements ScmProvider {
+@@ -363,6 +456,331 @@ public class ScmProviderGit implements ScmProvider {
      return newRevision;
    }
  
@@ -473,6 +485,28 @@ index f852cfd..b95998a 100644
 +              + preReleaseRevision + " after " + ROLLBACK_PUSH_ATTEMPTS + " attempts"
 +              + (lastError != null ? ": " + lastError.getMessage() : "") + ".");
 +        }
++
++        // Also remove the submodule's release tag (scope #4): the branch was just
++        // reset, but a tag created (and possibly pushed) by tagSubmodules() would
++        // otherwise survive the rollback. Tolerant: the remote delete is a no-op in
++        // atomic mode (the tag was never pushed), and a missing local tag is fine.
++        String subTagName = this.submoduleTags.get(submodulePath);
++        if (subTagName != null) {
++          try {
++            submoduleGit.tagDelete().setTags(subTagName).call();
++          } catch (GitAPIException e) {
++            this.log.warning(LOG_PREFIX + "Could not delete local tag '" + subTagName + "' in submodule '"
++                + submodulePath + "': " + e.getMessage());
++          }
++          try {
++            PushCommand del = submoduleGit.push().setRefSpecs(new RefSpec(":" + Constants.R_TAGS + subTagName));
++            setAuthenticationDetails(del);
++            del.call();
++          } catch (GitAPIException e) {
++            this.log.warning(LOG_PREFIX + "Could not delete remote tag '" + subTagName + "' in submodule '"
++                + submodulePath + "': " + e.getMessage());
++          }
++        }
 +      } catch (IOException | GitAPIException e) {
 +        allRolledBack = false;
 +        this.log.warning(LOG_PREFIX + "Could not roll back submodule '" + submodulePath + "' to "
@@ -485,6 +519,7 @@ index f852cfd..b95998a 100644
 +    }
 +    if (allRolledBack) {
 +      this.submodulePreReleaseRevisions.clear();
++      this.submoduleTags.clear();
 +    } else {
 +      this.log.warning(LOG_PREFIX + "Some submodules could not be rolled back to their pre-release revision; "
 +          + "manual cleanup of those submodule remotes may be required.");
@@ -494,7 +529,19 @@ index f852cfd..b95998a 100644
    @Override
    public String push(PushRequest request) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
-@@ -570,7 +958,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -558,6 +976,11 @@ public class ScmProviderGit implements ScmProvider {
+         throw new ScmException(ScmOperation.TAG, "An error occurred during local Git tag creation.", e);
+       }
+ 
++      // 2b. Multi-repo: also tag each released submodule in its OWN repository
++      // (e.g. "service-a-1.0.0"), so a release is identifiable per repo and not
++      // only via the parent's gitlink. No-op for single-repo projects.
++      tagSubmodules(request.getTagName(), request.getMessage(), request.push());
++
+       if (!request.commitBeforeTagging()) {
+         try {
+           // 3. deletes the local commit that had been done for tag creation.
+@@ -570,7 +993,7 @@ public class ScmProviderGit implements ScmProvider {
  
        String newRevision;
        String tagPushName = GitUtil.TAG_NAME_PREFIX + request.getTagName();
@@ -503,7 +550,78 @@ index f852cfd..b95998a 100644
          if (request.commitBeforeTagging()) {
            // if the commit shall be kept, push everything with update of the local WC!
            PushRequest pr = PushRequest.builder().mergeStrategy(request.getMergeStrategy())
-@@ -895,6 +1283,12 @@ public class ScmProviderGit implements ScmProvider {
+@@ -608,6 +1031,70 @@ public class ScmProviderGit implements ScmProvider {
+     }
+   }
+ 
++  /**
++   * Multi-repo tagging (scope #4 + naming policy #16): create the release tag
++   * inside every submodule's own repository, named {@code "<submodule>-<tagName>"}
++   * (e.g. {@code "service-a-1.0.0"}). At this point each submodule's HEAD is the
++   * release commit made by {@link #commitInSubmodule}, so the tag is anchored
++   * there.
++   *
++   * <p>Naming policy (#16): the parent keeps the bare tag ({@code "1.0.0"}); each
++   * submodule gets a {@code "<leaf-name>-<tagName>"} tag — self-describing and
++   * collision-free even when submodules share a remote.
++   *
++   * <p>In atomic-publish mode the tag is created locally only; the final
++   * {@code publishScm} step pushes it (that step pushes with {@code setPushTags()}).
++   * Otherwise the tag is pushed here. Either way the created tags are recorded so
++   * {@link #rollbackSubmodules} can delete them if the release later fails.
++   * Idempotent: an already-existing tag is recorded and left as-is, so a retried
++   * or recovered release is safe. No-op for single-repo projects.
++   */
++  private void tagSubmodules(String tagName, String message, boolean push) throws ScmException {
++    Set<String> submodules = detectSubmodules();
++    for (String submodulePath : submodules) {
++      String subTagName = new File(submodulePath).getName() + "-" + tagName;
++      File submoduleDir = new File(this.workingDir, submodulePath);
++      Git submoduleGit = null;
++      try {
++        Repository submoduleRepo = new FileRepositoryBuilder().findGitDir(submoduleDir).build();
++        submoduleGit = Git.wrap(submoduleRepo);
++
++        boolean alreadyExists = submoduleRepo.findRef(Constants.R_TAGS + subTagName) != null;
++        if (!alreadyExists) {
++          submoduleGit.tag().setName(subTagName).setMessage(message).setAnnotated(true)
++              .setTagger(this.personIdent).call();
++          if (this.log.isLoggable(Level.INFO)) {
++            this.log.info(LOG_PREFIX + "Tagged submodule '" + submodulePath + "' with '" + subTagName + "'.");
++          }
++        }
++        // Record even pre-existing tags so rollback can clean them up.
++        this.submoduleTags.put(submodulePath, subTagName);
++
++        if (push && !this.deferPublish) {
++          PushCommand p = submoduleGit.push()
++              .setRefSpecs(new RefSpec(Constants.R_TAGS + subTagName + ":" + Constants.R_TAGS + subTagName));
++          setAuthenticationDetails(p);
++          p.call();
++          if (this.log.isLoggable(Level.INFO)) {
++            this.log.info(LOG_PREFIX + "Pushed submodule tag '" + subTagName + "' to its remote.");
++          }
++        } else if (this.deferPublish && this.log.isLoggable(Level.INFO)) {
++          this.log.info(LOG_PREFIX + "Submodule tag '" + subTagName + "' created locally (push deferred to publishScm).");
++        }
++      } catch (IOException e) {
++        throw new ScmException(ScmOperation.TAG,
++            "Unable to open submodule repository at '" + submodulePath + "' for tagging.", e);
++      } catch (GitAPIException e) {
++        throw new ScmException(ScmOperation.TAG,
++            "Unable to create/push tag '" + subTagName + "' in submodule '" + submodulePath + "'.", e);
++      } finally {
++        if (submoduleGit != null) {
++          submoduleGit.close();
++        }
++      }
++    }
++  }
++
+   @Override
+   public boolean hasTag(String tagName) throws ScmException {
+     if (this.log.isLoggable(Level.INFO)) {
+@@ -895,6 +1382,12 @@ public class ScmProviderGit implements ScmProvider {
        this.log.info(LOG_PREFIX + "Reverting Git commits");
      }
  

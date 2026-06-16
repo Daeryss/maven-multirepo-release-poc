@@ -18,7 +18,7 @@ modules) and Git's (each submodule is a separate repository with its own commit
 pointers). It is **not** fixable by configuration.
 
 So this task also ships the fix. A backwards-compatible change to the Git SCM
-*provider* ([`fix/`](./fix/), +398/−4 in one file — the plugin itself is not
+*provider* ([`fix/`](./fix/), +497/−4 in one file — the plugin itself is not
 forked) makes commits **submodule-aware**, and with it `mvn unleash:perform` on
 the aggregator reaches **BUILD SUCCESS** — a
 coordinated release across the parent and both submodules, verified consistent.
@@ -128,8 +128,9 @@ submodule remotes and the parent tag are restored to their pre-release state
 (evidence: [`logs/parent-release-rollback.log`](./logs/parent-release-rollback.log)).
 
 See [`fix/README.md`](./fix/README.md) for how the fix works and exactly where
-its guarantees end (true cross-repo atomicity and submodule tagging are later
-features, spelled out — not silently assumed).
+its guarantees end — boundaries are spelled out, not silently assumed. The full
+release-domain backlog (24 capabilities, with honest done/partial/todo status)
+lives in [`RELEASE-DOMAIN-SCOPE.md`](./RELEASE-DOMAIN-SCOPE.md).
 
 ## Tests
 
@@ -184,4 +185,13 @@ burned version on retry (then a bumped release at 1.0.1 succeeds).
 ```bash
 ./test/run-crash-recovery.sh
 ./test/run-version-burning.sh
+```
+
+[`test/run-submodule-tags.sh`](./test/run-submodule-tags.sh) asserts that a
+release tags each submodule in its own repo (`service-a-1.0.0`, anchored at the
+released commit) — in normal mode, deferred-then-published in atomic mode, and
+rolled back on a failed release (scope #4 + naming policy #16).
+
+```bash
+./test/run-submodule-tags.sh    # 24 assertions
 ```

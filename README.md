@@ -13,7 +13,7 @@ The short answer is *not out of the box* — and the reason is a clean structura
 mismatch between how Maven and Git each model an aggregator. This repository
 **reproduces the failure deterministically, explains it down to the JGit call
 that throws, and then implements the fix that makes the release succeed — a
-~400-line change to the Git SCM *provider* (a fork of `unleash-scm-provider-git`)
+~500-line change to the Git SCM *provider* (a fork of `unleash-scm-provider-git`)
 plus a small separate workflow-steps jar; the `unleash-maven-plugin` itself is not
 forked.**
 

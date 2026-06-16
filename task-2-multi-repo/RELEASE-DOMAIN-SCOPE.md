@@ -20,7 +20,7 @@ Status legend: ✅ done · 🟡 partial (delegated or narrower than the spec) ·
 | 1 | **Submodule-aware SCM model** — detect which Maven modules are Git submodules, commit inside their own repos, update parent gitlink pointers | ✅ | `ScmProviderGit.commit()` partitions paths by owning submodule, `commitInSubmodule()` commits+pushes inside each, parent records the updated `160000` pointer. `detectSubmodules()` / `owningSubmodule()`. |
 | 2 | **Release graph / module ordering** — build a dependency graph and explicitly compute release order, not just `<modules>` order | 🟡 | Currently **delegated to the Maven reactor**, which already topologically orders `a → {b,c} → d` (verified). An *explicit, tooling-owned* graph (so order is visible and overridable independent of the reactor) is todo. |
 | 3 | **Cross-module version propagation** — bump `service-a` ⇒ update its dependents in `b/c/d` for both release and next-SNAPSHOT | ✅ | Provided by unleash's `SetReleaseVersions` / `SetNextDevVersion`; verified by `test/run-tests.sh` Test B (`service-b-1.0.0` depends on released `service-a:1.0.0`). |
-| 4 | **Submodule tagging** — tag each released submodule repo (`service-a-1.0.0`), not only the parent | ⬜ | `ScmProviderGit.tag()` tags the **parent only**. Need per-submodule tag creation + deferred push under atomic mode + rollback. **← closing first.** |
+| 4 | **Submodule tagging** — tag each released submodule repo (`service-a-1.0.0`), not only the parent | ✅ | `ScmProviderGit.tagSubmodules()` (called from `tag()`) tags each submodule at its released commit, defers the push under atomic mode (picked up by `publishScm`'s `setPushTags()`), pushes immediately otherwise, and `rollbackSubmodules()` deletes the tags (local + remote) on failure. `test/run-submodule-tags.sh` (24 asserts). |
 | 5 | **Release metadata model** — machine-readable state: modules, versions, commits, tags, artifacts prepared/published | 🟡 | A durable *publish journal* exists (`PublishJournal`, `relPath\tbranch\tsha`); a fuller metadata model (versions + tags + artifact coordinates + per-stage state) is todo. Ties to #22. |
 
 ## Failure handling
@@ -47,7 +47,7 @@ Status legend: ✅ done · 🟡 partial (delegated or narrower than the spec) ·
 |---|---|---|---|
 | 14 | **Remote branch state validation** — local submodule branch matches remote before release | ⬜ | Todo: fetch + compare each submodule's tracking branch before publishing. |
 | 15 | **Non-fast-forward handling** — if remote moved, fail fast or configured rebase/merge/refuse | ⬜ | Todo. Normal pushes currently assume fast-forward; rollback force-pushes deliberately. |
-| 16 | **Branch/tag naming policy** — uniform names for parent + submodules | 🟡 | Tag/branch names come from `GitUtil` prefixes; a unified parent+submodule policy is todo and ships with #4. |
+| 16 | **Branch/tag naming policy** — uniform names for parent + submodules | ✅ | Unified policy shipped with #4: the parent keeps the bare tag (`1.0.0`); each submodule gets `<leaf-name>-<tag>` (`service-a-1.0.0`) — self-describing and collision-free even when submodules share a remote. |
 | 17 | **Protected-branch-compatible publish** — alternative flow when force-push is forbidden | ⬜ | Todo: a non-force path (e.g. revert-commit compensation instead of reset+force). Ties to #9. |
 
 ## Configuration
