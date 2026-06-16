@@ -21,7 +21,7 @@ index 954b35c..ff1a11a 100644
      <version.jsch>0.1.54</version.jsch>
      <version.jsch-agentproxy>0.0.9</version.jsch-agentproxy>
 diff --git a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
-index f852cfd..0b5daf6 100644
+index f852cfd..02c5121 100644
 --- a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 +++ b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 @@ -3,8 +3,10 @@ package com.itemis.maven.plugins.unleash.scm.providers;
@@ -67,7 +67,7 @@ index f852cfd..0b5daf6 100644
  import com.itemis.maven.plugins.unleash.scm.ScmException;
  import com.itemis.maven.plugins.unleash.scm.ScmOperation;
  import com.itemis.maven.plugins.unleash.scm.ScmProvider;
-@@ -94,11 +103,57 @@ public class ScmProviderGit implements ScmProvider {
+@@ -94,11 +103,72 @@ public class ScmProviderGit implements ScmProvider {
    private List<String> additionalThingsToPush;
    private GitUtil util;
  
@@ -86,6 +86,13 @@ index f852cfd..0b5daf6 100644
 +  // Config (scope #18): whether to tag each released submodule in its own repo
 +  // (scope #4). Default ON; set -Dunleash.tagSubmodules=false to skip.
 +  private boolean tagSubmodulesEnabled;
++
++  // Rollback / compensation strategy (scope #9/#17): how to undo a submodule's
++  // pushed release commits on failure. "reset-force" (default) hard-resets and
++  // force-pushes; "revert" adds revert commits and pushes normally (protected-
++  // branch safe, no force); "manual" touches no remote and reports what to undo.
++  // Set from -Dunleash.rollbackStrategy in initialize().
++  private String rollbackStrategy;
 +
 +  // Multi-repo rollback state: submodule path -> its HEAD revision *before* the
 +  // first release commit was made inside it. Populated by commitInSubmodule()
@@ -122,10 +129,18 @@ index f852cfd..0b5daf6 100644
 +
 +    // Default ON; only an explicit "false" disables submodule tagging.
 +    this.tagSubmodulesEnabled = !"false".equalsIgnoreCase(System.getProperty("unleash.tagSubmodules"));
++
++    this.rollbackStrategy = System.getProperty("unleash.rollbackStrategy", "reset-force").trim().toLowerCase();
++    if (!this.rollbackStrategy.equals("reset-force") && !this.rollbackStrategy.equals("revert")
++        && !this.rollbackStrategy.equals("manual")) {
++      this.log.warning(LOG_PREFIX + "Unknown -Dunleash.rollbackStrategy='" + this.rollbackStrategy
++          + "', falling back to 'reset-force'. Valid values: reset-force | revert | manual.");
++      this.rollbackStrategy = "reset-force";
++    }
  
      if (this.workingDir.exists() && this.workingDir.isDirectory() && this.workingDir.list().length > 0) {
        try {
-@@ -310,6 +365,66 @@ public class ScmProviderGit implements ScmProvider {
+@@ -310,6 +380,66 @@ public class ScmProviderGit implements ScmProvider {
        this.log.fine(message.toString());
      }
  
@@ -192,7 +207,7 @@ index f852cfd..0b5daf6 100644
      // add all changes to be committed (either everything or the specified paths)
      AddCommand add = this.git.add();
      if (request.commitAllChanges()) {
-@@ -321,7 +436,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -321,7 +451,7 @@ public class ScmProviderGit implements ScmProvider {
          }
        }
      } else {
@@ -201,7 +216,7 @@ index f852cfd..0b5daf6 100644
          add.addFilepattern(path);
        }
      }
-@@ -336,7 +451,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -336,7 +466,7 @@ public class ScmProviderGit implements ScmProvider {
      if (request.commitAllChanges()) {
        commit.setAll(true);
      } else {
@@ -210,7 +225,7 @@ index f852cfd..0b5daf6 100644
          commit.setOnly(path);
        }
      }
-@@ -349,7 +464,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -349,7 +479,7 @@ public class ScmProviderGit implements ScmProvider {
        throw new ScmException(ScmOperation.DELETE_TAG, "Could not commit chanhes of local repository.", e);
      }
  
@@ -219,7 +234,7 @@ index f852cfd..0b5daf6 100644
        PushRequest pr = PushRequest.builder().mergeStrategy(request.getMergeStrategy())
            .mergeClient(request.getMergeClient().orNull()).build();
        push(pr);
-@@ -363,6 +478,426 @@ public class ScmProviderGit implements ScmProvider {
+@@ -363,6 +493,521 @@ public class ScmProviderGit implements ScmProvider {
      return newRevision;
    }
  
@@ -551,14 +566,31 @@ index f852cfd..0b5daf6 100644
 +   * so no change to the plugin itself is required. It is a no-op for single-repo
 +   * projects (nothing is ever recorded).
 +   *
-+   * <p>Force-pushing is the honest compensation for a release commit that was
-+   * pushed moments earlier in the same run; on a long-lived shared branch a
-+   * revert-commit would be preferable, which is a refinement left for later.
++   * <p>The compensation is configurable via {@code -Dunleash.rollbackStrategy}
++   * (scope #9/#17): {@code reset-force} (default) hard-resets and force-pushes —
++   * the strictest undo, leaving no orphaned release commit; {@code revert} adds
++   * revert commits and pushes <em>without</em> force, so it works on protected
++   * branches that forbid force-push; {@code manual} touches no remote and prints
++   * exactly what to undo.
 +   */
 +  private void rollbackSubmodules() {
 +    if (this.submodulePreReleaseRevisions.isEmpty()) {
 +      return;
 +    }
++
++    if ("manual".equals(this.rollbackStrategy)) {
++      for (Map.Entry<String, String> e : this.submodulePreReleaseRevisions.entrySet()) {
++        this.log.warning(LOG_PREFIX + "Rollback strategy 'manual': submodule '" + e.getKey()
++            + "' was released locally" + (this.deferPublish ? " (not pushed — atomic mode)" : " and pushed")
++            + "; the remote is left untouched. To undo, restore it to pre-release revision " + e.getValue()
++            + " (e.g. 'git reset --hard " + e.getValue() + " && git push --force', or revert the release "
++            + "commits if the branch is protected).");
++      }
++      this.log.warning(LOG_PREFIX + "Rollback strategy 'manual': no submodule remote was modified — operator action required.");
++      return; // keep recorded state; a later automatic rollback could still act on it
++    }
++
++    boolean revert = "revert".equals(this.rollbackStrategy);
 +    boolean allRolledBack = true;
 +    for (Map.Entry<String, String> entry : this.submodulePreReleaseRevisions.entrySet()) {
 +      String submodulePath = entry.getKey();
@@ -569,61 +601,13 @@ index f852cfd..0b5daf6 100644
 +        Repository submoduleRepo = new FileRepositoryBuilder().findGitDir(submoduleDir).build();
 +        submoduleGit = Git.wrap(submoduleRepo);
 +
-+        // Reset is idempotent: resetting to a revision that is already HEAD is a
-+        // no-op, so re-running this (e.g. crash recovery, or a retried release)
-+        // is safe.
-+        submoduleGit.reset().setMode(ResetType.HARD).setRef(preReleaseRevision).call();
-+
-+        // The force-push is the step that can fail transiently (remote briefly
-+        // unavailable); retry it so a flaky network doesn't leave a half-rolled-
-+        // back release.
-+        GitAPIException lastError = null;
-+        boolean pushed = false;
-+        for (int attempt = 1; attempt <= ROLLBACK_PUSH_ATTEMPTS && !pushed; attempt++) {
-+          try {
-+            PushCommand push = submoduleGit.push().setForce(true);
-+            setAuthenticationDetails(push);
-+            push.call();
-+            pushed = true;
-+          } catch (GitAPIException e) {
-+            lastError = e;
-+            this.log.warning(LOG_PREFIX + "Force-push during rollback of submodule '" + submodulePath
-+                + "' failed (attempt " + attempt + "/" + ROLLBACK_PUSH_ATTEMPTS + "): " + e.getMessage());
-+          }
-+        }
-+        if (pushed) {
-+          if (this.log.isLoggable(Level.INFO)) {
-+            this.log.info(LOG_PREFIX + "Rolled back submodule '" + submodulePath + "' to pre-release revision "
-+                + preReleaseRevision + " (local reset + force-push).");
-+          }
-+        } else {
++        boolean ok = revert
++            ? revertSubmodule(submoduleGit, submoduleRepo, submodulePath, preReleaseRevision)
++            : resetForceSubmodule(submoduleGit, submodulePath, preReleaseRevision);
++        if (!ok) {
 +          allRolledBack = false;
-+          this.log.warning(LOG_PREFIX + "Could not roll back submodule '" + submodulePath + "' to "
-+              + preReleaseRevision + " after " + ROLLBACK_PUSH_ATTEMPTS + " attempts"
-+              + (lastError != null ? ": " + lastError.getMessage() : "") + ".");
 +        }
-+
-+        // Also remove the submodule's release tag (scope #4): the branch was just
-+        // reset, but a tag created (and possibly pushed) by tagSubmodules() would
-+        // otherwise survive the rollback. Tolerant: the remote delete is a no-op in
-+        // atomic mode (the tag was never pushed), and a missing local tag is fine.
-+        String subTagName = this.submoduleTags.get(submodulePath);
-+        if (subTagName != null) {
-+          try {
-+            submoduleGit.tagDelete().setTags(subTagName).call();
-+          } catch (GitAPIException e) {
-+            this.log.warning(LOG_PREFIX + "Could not delete local tag '" + subTagName + "' in submodule '"
-+                + submodulePath + "': " + e.getMessage());
-+          }
-+          try {
-+            PushCommand del = submoduleGit.push().setRefSpecs(new RefSpec(":" + Constants.R_TAGS + subTagName));
-+            setAuthenticationDetails(del);
-+            del.call();
-+          } catch (GitAPIException e) {
-+            this.log.warning(LOG_PREFIX + "Could not delete remote tag '" + subTagName + "' in submodule '"
-+                + submodulePath + "': " + e.getMessage());
-+          }
-+        }
++        deleteSubmoduleTag(submoduleGit, submodulePath);
 +      } catch (IOException | GitAPIException e) {
 +        allRolledBack = false;
 +        this.log.warning(LOG_PREFIX + "Could not roll back submodule '" + submodulePath + "' to "
@@ -643,10 +627,136 @@ index f852cfd..0b5daf6 100644
 +    }
 +  }
 +
++  /** Strictest rollback: hard-reset to the pre-release revision and force-push. */
++  private boolean resetForceSubmodule(Git submoduleGit, String submodulePath, String preReleaseRevision)
++      throws GitAPIException {
++    // Reset is idempotent: resetting to a revision that is already HEAD is a no-op,
++    // so re-running this (crash recovery, or a retried release) is safe.
++    submoduleGit.reset().setMode(ResetType.HARD).setRef(preReleaseRevision).call();
++
++    // The force-push can fail transiently (remote briefly unavailable); retry it so
++    // a flaky network doesn't leave a half-rolled-back release.
++    GitAPIException lastError = null;
++    for (int attempt = 1; attempt <= ROLLBACK_PUSH_ATTEMPTS; attempt++) {
++      try {
++        PushCommand push = submoduleGit.push().setForce(true);
++        setAuthenticationDetails(push);
++        push.call();
++        if (this.log.isLoggable(Level.INFO)) {
++          this.log.info(LOG_PREFIX + "Rolled back submodule '" + submodulePath + "' to pre-release revision "
++              + preReleaseRevision + " (local reset + force-push).");
++        }
++        return true;
++      } catch (GitAPIException e) {
++        lastError = e;
++        this.log.warning(LOG_PREFIX + "Force-push during rollback of submodule '" + submodulePath
++            + "' failed (attempt " + attempt + "/" + ROLLBACK_PUSH_ATTEMPTS + "): " + e.getMessage());
++      }
++    }
++    this.log.warning(LOG_PREFIX + "Could not roll back submodule '" + submodulePath + "' to "
++        + preReleaseRevision + " after " + ROLLBACK_PUSH_ATTEMPTS + " attempts"
++        + (lastError != null ? ": " + lastError.getMessage() : "") + ".");
++    return false;
++  }
++
++  /**
++   * Protected-branch-safe rollback (scope #17): add revert commits that undo the
++   * release commits, then push <em>without</em> force (a fast-forward). The
++   * pre-release commit stays reachable — history is preserved, not rewritten. In
++   * atomic mode nothing was pushed, so the remote is already clean and we revert
++   * locally only (pushing would leak the release history a failed atomic release
++   * is meant to avoid).
++   */
++  private boolean revertSubmodule(Git submoduleGit, Repository submoduleRepo, String submodulePath,
++      String preReleaseRevision) {
++    try {
++      ObjectId pre = submoduleRepo.resolve(preReleaseRevision);
++      ObjectId head = submoduleRepo.resolve(Constants.HEAD);
++      if (pre == null || pre.equals(head)) {
++        return true; // already at pre-release — nothing to revert
++      }
++      List<RevCommit> toRevert = Lists.newArrayList();
++      try (RevWalk walk = new RevWalk(submoduleRepo)) {
++        walk.markStart(walk.parseCommit(head));
++        walk.markUninteresting(walk.parseCommit(pre));
++        for (RevCommit c : walk) {
++          toRevert.add(c); // newest-first
++        }
++      }
++      RevertCommand revert = submoduleGit.revert();
++      for (RevCommit c : toRevert) {
++        revert.include(c);
++      }
++      if (revert.call() == null) {
++        // A null result means the revert could not complete cleanly (e.g. a conflict).
++        this.log.warning(LOG_PREFIX + "Revert rollback of submodule '" + submodulePath
++            + "' did not complete cleanly (conflict?); manual cleanup required.");
++        return false;
++      }
++      if (this.deferPublish) {
++        if (this.log.isLoggable(Level.INFO)) {
++          this.log.info(LOG_PREFIX + "Reverted submodule '" + submodulePath + "' locally; remote was never pushed "
++              + "(atomic mode), so it stays clean.");
++        }
++        return true;
++      }
++      GitAPIException lastError = null;
++      for (int attempt = 1; attempt <= ROLLBACK_PUSH_ATTEMPTS; attempt++) {
++        try {
++          PushCommand push = submoduleGit.push(); // no force — protected-branch safe
++          setAuthenticationDetails(push);
++          assertPushAccepted(push.call(), "revert rollback of submodule '" + submodulePath + "'");
++          if (this.log.isLoggable(Level.INFO)) {
++            this.log.info(LOG_PREFIX + "Rolled back submodule '" + submodulePath + "' by reverting "
++                + toRevert.size() + " release commit(s) and pushing (no force — protected-branch safe).");
++          }
++          return true;
++        } catch (ScmException | GitAPIException e) {
++          lastError = (e instanceof GitAPIException) ? (GitAPIException) e : null;
++          this.log.warning(LOG_PREFIX + "Revert-push during rollback of submodule '" + submodulePath
++              + "' failed (attempt " + attempt + "/" + ROLLBACK_PUSH_ATTEMPTS + "): " + e.getMessage());
++        }
++      }
++      this.log.warning(LOG_PREFIX + "Could not revert-rollback submodule '" + submodulePath + "' after "
++          + ROLLBACK_PUSH_ATTEMPTS + " attempts" + (lastError != null ? ": " + lastError.getMessage() : "") + ".");
++      return false;
++    } catch (IOException | GitAPIException e) {
++      this.log.warning(LOG_PREFIX + "Revert rollback of submodule '" + submodulePath + "' failed: " + e.getMessage());
++      return false;
++    }
++  }
++
++  /**
++   * Remove the submodule's release tag (scope #4) created by {@link #tagSubmodules}
++   * (local + remote). Tolerant: the remote delete is a no-op in atomic mode (the tag
++   * was never pushed) and a missing local tag is fine. A tag delete is a ref delete,
++   * not a branch force-push, so it is compatible with the revert strategy.
++   */
++  private void deleteSubmoduleTag(Git submoduleGit, String submodulePath) {
++    String subTagName = this.submoduleTags.get(submodulePath);
++    if (subTagName == null) {
++      return;
++    }
++    try {
++      submoduleGit.tagDelete().setTags(subTagName).call();
++    } catch (GitAPIException e) {
++      this.log.warning(LOG_PREFIX + "Could not delete local tag '" + subTagName + "' in submodule '"
++          + submodulePath + "': " + e.getMessage());
++    }
++    try {
++      PushCommand del = submoduleGit.push().setRefSpecs(new RefSpec(":" + Constants.R_TAGS + subTagName));
++      setAuthenticationDetails(del);
++      del.call();
++    } catch (GitAPIException e) {
++      this.log.warning(LOG_PREFIX + "Could not delete remote tag '" + subTagName + "' in submodule '"
++          + submodulePath + "': " + e.getMessage());
++    }
++  }
++
    @Override
    public String push(PushRequest request) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
-@@ -558,6 +1093,11 @@ public class ScmProviderGit implements ScmProvider {
+@@ -558,6 +1203,11 @@ public class ScmProviderGit implements ScmProvider {
          throw new ScmException(ScmOperation.TAG, "An error occurred during local Git tag creation.", e);
        }
  
@@ -658,7 +768,7 @@ index f852cfd..0b5daf6 100644
        if (!request.commitBeforeTagging()) {
          try {
            // 3. deletes the local commit that had been done for tag creation.
-@@ -570,7 +1110,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -570,7 +1220,7 @@ public class ScmProviderGit implements ScmProvider {
  
        String newRevision;
        String tagPushName = GitUtil.TAG_NAME_PREFIX + request.getTagName();
@@ -667,7 +777,7 @@ index f852cfd..0b5daf6 100644
          if (request.commitBeforeTagging()) {
            // if the commit shall be kept, push everything with update of the local WC!
            PushRequest pr = PushRequest.builder().mergeStrategy(request.getMergeStrategy())
-@@ -608,6 +1148,76 @@ public class ScmProviderGit implements ScmProvider {
+@@ -608,6 +1258,76 @@ public class ScmProviderGit implements ScmProvider {
      }
    }
  
@@ -744,7 +854,7 @@ index f852cfd..0b5daf6 100644
    @Override
    public boolean hasTag(String tagName) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
-@@ -895,6 +1505,12 @@ public class ScmProviderGit implements ScmProvider {
+@@ -895,6 +1615,12 @@ public class ScmProviderGit implements ScmProvider {
        this.log.info(LOG_PREFIX + "Reverting Git commits");
      }
  

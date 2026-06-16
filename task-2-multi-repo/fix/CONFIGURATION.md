@@ -14,6 +14,7 @@ trade-off is spelled out in [Boundaries](#boundaries) below.
 | `-Dunleash.atomicPublish=true` | off | *Stage-local → publish-last*: the provider defers **all** pushes; the `publishScm` step pushes everything in one final phase. A failure before publish leaves zero remote state. | #4 (atomicity) |
 | `-Dunleash.scmSafety=refuse\|warn\|off` | `refuse` | How to react when a submodule's remote branch has diverged (the release push would be non-fast-forward): `refuse` fails fast before any mutation, `warn` logs and proceeds, `off` skips the check. | #14/#15 |
 | `-Dunleash.tagSubmodules=true\|false` | `true` | Tag each released submodule in its own repo as `<submodule>-<version>` (e.g. `service-a-1.0.0`). `false` tags the parent only. | #4/#16 |
+| `-Dunleash.rollbackStrategy=reset-force\|revert\|manual` | `reset-force` | How to undo a submodule's pushed release commits on failure: `reset-force` hard-resets + force-pushes (strictest), `revert` adds revert commits and pushes **without force** (protected-branch safe), `manual` touches no remote and reports what to undo. | #9/#17 |
 | `-Dunleash.statusVersion=<v>` | — | Forensic override for the `releaseStatus` diagnostic when neither `release-metadata.json` nor the on-disk POM is authoritative (e.g. inspecting a half-failed release). | #10/#13 |
 
 Unleash's own flags still apply — notably `-DreleaseVersion=…` /

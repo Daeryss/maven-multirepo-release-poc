@@ -234,3 +234,13 @@ module with a next action (scope #10/#13).
 ```bash
 ./test/run-status-report.sh    # 13 assertions
 ```
+
+[`test/run-rollback-strategy.sh`](./test/run-rollback-strategy.sh) injects a
+deploy failure under each `-Dunleash.rollbackStrategy`: `reset-force` (default,
+rewrites the remote back), `revert` (revert commits pushed **without force** —
+history preserved, protected-branch safe, scope #17) and `manual` (remote left
+untouched with an advisory) — scope #9.
+
+```bash
+./test/run-rollback-strategy.sh    # 15 assertions
+```
