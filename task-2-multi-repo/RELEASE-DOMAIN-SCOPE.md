@@ -69,19 +69,22 @@ Status legend: ✅ done · 🟡 partial (delegated or narrower than the spec) ·
 
 ---
 
-## Closing order
+## Closing order — done
 
-Implemented bottom-up by dependency and value; each lands with a test and a doc
-update before the next starts.
+Implemented bottom-up by dependency and value; each landed with a test and a doc
+update before the next started.
 
-1. **#4 Submodule tagging** (+ #16 naming policy) — most-cited gap, self-contained in the provider.
-2. **#14 + #15 SCM safety** — remote branch validation + non-fast-forward handling (one provider pass).
-3. **#5 Release metadata model** — the substrate for #22/#13/#10.
-4. **#20 + #21 Dry-run / validate modes** — read-only plan/validate, high operator value, no new risk.
-5. **#22 + #13 + #10 Reporting** — structured report + partial-publish diff, off the #5 model.
-6. **#18 + #19 Config surface** — fold the accumulated `-D` flags + policies into structured config.
-7. **#8 + #9 + #17 Deeper failure handling** — auto-bump, rollback-strategy menu, protected-branch flow.
+1. ✅ **#4 Submodule tagging** (+ #16) — `tagSubmodules()`; `run-submodule-tags.sh`.
+2. ✅ **#14 + #15 SCM safety** — `validateSubmoduleRemoteState()` + `assertPushAccepted()`; `run-scm-safety.sh`.
+3. ✅ **#5 Release metadata model** — `ReleaseMetadata` + `recordReleaseMetadata`; `run-release-metadata.sh`.
+4. ✅ **#20 + #21 Dry-run / validate** — `planRelease` / `validateRelease`; `run-plan-validate.sh`.
+5. ✅ **#22 + #13 + #10 Reporting** — `release-report.md` + `releaseStatus`; `run-status-report.sh`.
+6. ✅ **#18 + #19 Config surface** — `CONFIGURATION.md` + `tagSubmodules` toggle; `run-submodule-tags.sh` Test D.
+7. ✅ **#9 + #17 Rollback strategy** — `reset-force` / `revert` / `manual`; `run-rollback-strategy.sh`.
 
-Items already ✅ (1, 3, 6, 7, 11, 24) are closed; 🟡 items are narrowed-but-real
-and are widened in the steps above. Nothing here is silently assumed — every
-boundary is named.
+**Status:** 22 of 24 capabilities are ✅; **#19** (per-module minor/custom version
+policy) and **#8** (burned-version *auto-bump*) remain 🟡 — both blocked by the
+same deliberate boundary: they need the plugin's `ReleaseMetadata`/version
+computation, and this project does not fork `unleash-maven-plugin`. The guard
+(#6/#11) and the documented manual policy cover the realizable part; the rest is
+named, not silently assumed.
