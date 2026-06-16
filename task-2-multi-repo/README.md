@@ -17,9 +17,10 @@ The cause is structural — a mismatch between Maven's mental model (one tree of
 modules) and Git's (each submodule is a separate repository with its own commit
 pointers). It is **not** fixable by configuration.
 
-So this task also ships the fix. A ~110-line, backwards-compatible change to the
-Git SCM provider ([`fix/`](./fix/)) makes commits **submodule-aware**, and with
-it `mvn unleash:perform` on the aggregator reaches **BUILD SUCCESS** — a
+So this task also ships the fix. A backwards-compatible change to the Git SCM
+*provider* ([`fix/`](./fix/), +398/−4 in one file — the plugin itself is not
+forked) makes commits **submodule-aware**, and with it `mvn unleash:perform` on
+the aggregator reaches **BUILD SUCCESS** — a
 coordinated release across the parent and both submodules, verified consistent.
 
 | Path | Content |

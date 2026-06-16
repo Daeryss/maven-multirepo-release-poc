@@ -281,7 +281,7 @@ These requirements are detailed in [`REQUIREMENTS.md`](./REQUIREMENTS.md).
 
 Feature 1 of that programme — submodule-aware commit — is implemented in
 [`fix/`](./fix/) as a minimal fork of `unleash-scm-provider-git` 2.3.0
-(+183 / −2, one file). `ScmProviderGit.commit()` now partitions the paths it is
+(+398 / −4, one file). `ScmProviderGit.commit()` now partitions the paths it is
 asked to commit into parent-owned and submodule-owned, commits the
 submodule-owned ones inside each submodule's **own** repository (resolving the
 `.git` gitlink file via `FileRepositoryBuilder.findGitDir`) and pushes them, and
