@@ -31,7 +31,7 @@ Status legend: ✅ done · 🟡 partial (delegated or narrower than the spec) ·
 | 7 | **Crash recovery semantics** — understand "this release was interrupted / these repos already published / roll forward or refuse" | ✅ | `RecoverSubmodulesStep` preflight rolls a journaled publish forward and aborts the new run with an advisory; `test/run-crash-recovery.sh`. |
 | 8 | **Burned version handling** — not just detect-and-fail; compute next safe version and apply it | 🟡 | `BurnGuardStep` detects a burned version, **reports** the next free one, fails fast. Auto-*applying* the next version (POM/`ReleaseMetadata`) is todo — Maven pre-builds the reactor from on-disk POMs, so a step editing files is too late; needs `ReleaseMetadata` integration. |
 | 9 | **Rollback / compensation strategy** — explicit policy: hard reset+force-push / revert / branches / manual | 🟡 | One strategy implemented (hard reset + force-push, idempotent + retried `ROLLBACK_PUSH_ATTEMPTS`). Making it a **configured choice** (`rollbackStrategy`) is todo. Ties to #18. |
-| 10 | **Partial publish detection** — diff expected state vs actual remotes/artifact repo and report what is/isn't published | 🟡 | Recovery compares the journal against submodule remotes; a standalone "expected vs actual" reporter (incl. artifact repo) is todo. Ties to #13/#22. |
+| 10 | **Partial publish detection** — diff expected state vs actual remotes/artifact repo and report what is/isn't published | ✅ | `ReleaseStatusStep` (one-step `fix/status-workflow`) ls-remotes each submodule for its tag and checks the distribution repo for each artifact, then reports PUBLISHED/MISSING per module with a verdict (nothing / partial / fully). Version resolved from `release-metadata.json`, else POM, else `-Dunleash.statusVersion`. `test/run-status-report.sh`. |
 
 ## Artifact repository logic
 
@@ -39,7 +39,7 @@ Status legend: ✅ done · 🟡 partial (delegated or narrower than the spec) ·
 |---|---|---|---|
 | 11 | **Artifact existence checks** — before release, is the version already taken in Nexus/Artifactory per module | ✅ | `BurnGuardStep` queries the distribution repository per module before release work. |
 | 12 | **Artifact publish plan** — know which artifacts publish, in what order, which publications are irreversible | 🟡 | An implicit ordered plan exists (journal + reactor order); surfacing it as an explicit plan object (with irreversibility flags) is todo. Ties to #20. |
-| 13 | **Artifact burned-state reporting** — precise post-failure report: `a:1.0.0 published, b:1.0.0 not, next action` | 🟡 | `BurnGuardStep` reports the burned version + next free; a full per-module published/not-published report is todo. Ties to #22. |
+| 13 | **Artifact burned-state reporting** — precise post-failure report: `a:1.0.0 published, b:1.0.0 not, next action` | ✅ | `ReleaseStatusStep` prints a per-module PUBLISHED/MISSING table (git tag + artifact) with a verdict and next action (do-not-reuse + recoverSubmodules + burnGuard). `test/run-status-report.sh`. |
 
 ## SCM safety
 
@@ -63,8 +63,8 @@ Status legend: ✅ done · 🟡 partial (delegated or narrower than the spec) ·
 
 | # | Capability | Status | Where / what's left |
 |---|---|---|---|
-| 22 | **Structured release report** — JSON/YAML/Markdown: what was released, SHAs, tags, artifacts, what to do on failure | ⬜ | Todo: emit from the metadata model (#5) at end of run / on failure. |
-| 23 | **Actionable failure messages** — "version burned for a, bump to 1.0.1-SNAPSHOT or run recovery", not "deploy failed" | 🟡 | `BurnGuardStep` is actionable; broaden across all failure paths. |
+| 22 | **Structured release report** — JSON/YAML/Markdown: what was released, SHAs, tags, artifacts, what to do on failure | ✅ | `recordReleaseMetadata` writes both `release-metadata.json` (machine-readable, #5) and `release-report.md` (Markdown table: repo / branch / released commit / tag / artifact / published). The live diff (`releaseStatus`, #10) supplies the on-failure "what to do". `test/run-status-report.sh`. |
+| 23 | **Actionable failure messages** — "version burned for a, bump to 1.0.1-SNAPSHOT or run recovery", not "deploy failed" | ✅ | `BurnGuardStep` (next free version), `ValidateReleaseStep` (per-problem advisory), `ReleaseStatusStep` (do-not-reuse + recover next action) and the SCM-safety messages all name the concrete next step. |
 | 24 | **Idempotent rerun behavior** — predictable rerun after crash: continue / abort-with-instruction / recover | ✅ | `RecoverSubmodulesStep` makes a rerun deterministic (rolls forward then aborts with a re-run advisory). |
 
 ---

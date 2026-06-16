@@ -224,3 +224,13 @@ detached submodule (scope #20/#21).
 ```bash
 ./test/run-plan-validate.sh    # 19 assertions
 ```
+
+[`test/run-status-report.sh`](./test/run-status-report.sh) checks the operator
+output: a green release writes a Markdown `release-report.md` (scope #22), and
+the read-only `releaseStatus` diagnostic (`-Dworkflow=fix/status-workflow`)
+diffs expected-vs-actual and reports FULLY / PARTIAL / NOTHING published per
+module with a next action (scope #10/#13).
+
+```bash
+./test/run-status-report.sh    # 13 assertions
+```

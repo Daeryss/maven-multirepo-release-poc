@@ -71,8 +71,9 @@ public class RecordReleaseMetadataStep implements CDIMojoProcessingStep {
       }
 
       ReleaseMetadata.write(parentDir, md);
-      this.log.info("recordReleaseMetadata: wrote " + ReleaseMetadata.FILE + " for " + version + " ("
-          + md.modules.size() + " module(s)).");
+      ReleaseMetadata.writeReport(parentDir, md);
+      this.log.info("recordReleaseMetadata: wrote " + ReleaseMetadata.FILE + " + " + ReleaseMetadata.REPORT
+          + " for " + version + " (" + md.modules.size() + " module(s)).");
     } catch (IOException e) {
       // Best-effort: a successful release must not be reported as failed here.
       this.log.warn("recordReleaseMetadata: could not write release metadata: " + e.getMessage());
