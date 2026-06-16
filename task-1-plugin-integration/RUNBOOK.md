@@ -40,7 +40,7 @@ For the optional debug section (Steps 7–11) you also need:
 If you received this as a checkout already, skip to Step 2.
 
 ```bash
-git clone <repository-url> maven-multirepo-release-poc
+git clone https://github.com/Daeryss/maven-multirepo-release-poc.git maven-multirepo-release-poc
 cd maven-multirepo-release-poc/task-1-plugin-integration/unleash-poc-app
 ```
 

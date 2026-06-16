@@ -26,7 +26,7 @@ git  --version
 ## 1. Clone the deliverable repository
 
 ```bash
-git clone <repository-url> maven-multirepo-release-poc
+git clone https://github.com/Daeryss/maven-multirepo-release-poc.git maven-multirepo-release-poc
 cd maven-multirepo-release-poc/task-2-multi-repo/skeleton
 ```
 
