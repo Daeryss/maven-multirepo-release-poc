@@ -45,8 +45,8 @@ Status legend: ✅ done · 🟡 partial (delegated or narrower than the spec) ·
 
 | # | Capability | Status | Where / what's left |
 |---|---|---|---|
-| 14 | **Remote branch state validation** — local submodule branch matches remote before release | ⬜ | Todo: fetch + compare each submodule's tracking branch before publishing. |
-| 15 | **Non-fast-forward handling** — if remote moved, fail fast or configured rebase/merge/refuse | ⬜ | Todo. Normal pushes currently assume fast-forward; rollback force-pushes deliberately. |
+| 14 | **Remote branch state validation** — local submodule branch matches remote before release | ✅ | `validateSubmoduleRemoteState()` ls-remotes each submodule before its first release commit and asserts the remote tip is reachable from local HEAD (the push will fast-forward); a diverged remote fails fast **before any mutation**. `test/run-scm-safety.sh`. |
+| 15 | **Non-fast-forward handling** — if remote moved, fail fast or configured rebase/merge/refuse | 🟡 | `assertPushAccepted()` now inspects every submodule push/tag result and fails fast on a `REJECTED_NONFASTFORWARD` (submodule pushes previously passed silently). Mode is configurable via `-Dunleash.scmSafety=refuse`(default)`|warn|off`; automatic **rebase/merge** strategies are the documented deeper option (not built). |
 | 16 | **Branch/tag naming policy** — uniform names for parent + submodules | ✅ | Unified policy shipped with #4: the parent keeps the bare tag (`1.0.0`); each submodule gets `<leaf-name>-<tag>` (`service-a-1.0.0`) — self-describing and collision-free even when submodules share a remote. |
 | 17 | **Protected-branch-compatible publish** — alternative flow when force-push is forbidden | ⬜ | Todo: a non-force path (e.g. revert-commit compensation instead of reset+force). Ties to #9. |
 

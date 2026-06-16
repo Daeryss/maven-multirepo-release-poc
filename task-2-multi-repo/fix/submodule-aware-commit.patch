@@ -21,7 +21,7 @@ index 954b35c..ff1a11a 100644
      <version.jsch>0.1.54</version.jsch>
      <version.jsch-agentproxy>0.0.9</version.jsch-agentproxy>
 diff --git a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
-index f852cfd..d5a5c01 100644
+index f852cfd..2056a76 100644
 --- a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 +++ b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 @@ -3,8 +3,10 @@ package com.itemis.maven.plugins.unleash.scm.providers;
@@ -35,7 +35,7 @@ index f852cfd..d5a5c01 100644
  import java.util.Set;
  import java.util.logging.Level;
  import java.util.logging.Logger;
-@@ -32,16 +34,19 @@ import org.eclipse.jgit.api.errors.GitAPIException;
+@@ -32,16 +34,20 @@ import org.eclipse.jgit.api.errors.GitAPIException;
  import org.eclipse.jgit.diff.DiffEntry;
  import org.eclipse.jgit.diff.DiffFormatter;
  import org.eclipse.jgit.lib.AnyObjectId;
@@ -48,6 +48,7 @@ index f852cfd..d5a5c01 100644
 +import org.eclipse.jgit.lib.StoredConfig;
  import org.eclipse.jgit.merge.MergeStrategy;
  import org.eclipse.jgit.revwalk.RevCommit;
++import org.eclipse.jgit.revwalk.RevWalk;
  import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
  import org.eclipse.jgit.transport.CredentialsProvider;
  import org.eclipse.jgit.transport.PushResult;
@@ -55,7 +56,7 @@ index f852cfd..d5a5c01 100644
  import org.eclipse.jgit.transport.RemoteRefUpdate;
  import org.eclipse.jgit.transport.RemoteRefUpdate.Status;
  import org.eclipse.jgit.transport.SshSessionFactory;
-@@ -55,7 +60,10 @@ import com.google.common.base.MoreObjects;
+@@ -55,7 +61,10 @@ import com.google.common.base.MoreObjects;
  import com.google.common.base.Objects;
  import com.google.common.base.Optional;
  import com.google.common.collect.Lists;
@@ -66,7 +67,7 @@ index f852cfd..d5a5c01 100644
  import com.itemis.maven.plugins.unleash.scm.ScmException;
  import com.itemis.maven.plugins.unleash.scm.ScmOperation;
  import com.itemis.maven.plugins.unleash.scm.ScmProvider;
-@@ -94,11 +102,36 @@ public class ScmProviderGit implements ScmProvider {
+@@ -94,11 +103,50 @@ public class ScmProviderGit implements ScmProvider {
    private List<String> additionalThingsToPush;
    private GitUtil util;
  
@@ -75,6 +76,12 @@ index f852cfd..d5a5c01 100644
 +  // workflow step pushes everything in one final phase. Effect: a graceful failure
 +  // before that phase leaves zero state on any remote.
 +  private boolean deferPublish;
++
++  // SCM safety (scope #14/#15): how to react when a submodule's remote branch has
++  // diverged so the release push would be non-fast-forward. "refuse" (default)
++  // fails fast, "warn" logs and proceeds, "off" skips the checks. Set from
++  // -Dunleash.scmSafety in initialize().
++  private String scmSafetyMode;
 +
 +  // Multi-repo rollback state: submodule path -> its HEAD revision *before* the
 +  // first release commit was made inside it. Populated by commitInSubmodule()
@@ -100,10 +107,18 @@ index f852cfd..d5a5c01 100644
 +    if (this.deferPublish && this.log.isLoggable(Level.INFO)) {
 +      this.log.info(LOG_PREFIX + "Atomic-publish mode is ON: pushes are deferred to the 'publishScm' step.");
 +    }
++
++    this.scmSafetyMode = System.getProperty("unleash.scmSafety", "refuse").trim().toLowerCase();
++    if (!this.scmSafetyMode.equals("refuse") && !this.scmSafetyMode.equals("warn")
++        && !this.scmSafetyMode.equals("off")) {
++      this.log.warning(LOG_PREFIX + "Unknown -Dunleash.scmSafety='" + this.scmSafetyMode
++          + "', falling back to 'refuse'. Valid values: refuse | warn | off.");
++      this.scmSafetyMode = "refuse";
++    }
  
      if (this.workingDir.exists() && this.workingDir.isDirectory() && this.workingDir.list().length > 0) {
        try {
-@@ -310,6 +343,66 @@ public class ScmProviderGit implements ScmProvider {
+@@ -310,6 +358,66 @@ public class ScmProviderGit implements ScmProvider {
        this.log.fine(message.toString());
      }
  
@@ -170,7 +185,7 @@ index f852cfd..d5a5c01 100644
      // add all changes to be committed (either everything or the specified paths)
      AddCommand add = this.git.add();
      if (request.commitAllChanges()) {
-@@ -321,7 +414,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -321,7 +429,7 @@ public class ScmProviderGit implements ScmProvider {
          }
        }
      } else {
@@ -179,7 +194,7 @@ index f852cfd..d5a5c01 100644
          add.addFilepattern(path);
        }
      }
-@@ -336,7 +429,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -336,7 +444,7 @@ public class ScmProviderGit implements ScmProvider {
      if (request.commitAllChanges()) {
        commit.setAll(true);
      } else {
@@ -188,7 +203,7 @@ index f852cfd..d5a5c01 100644
          commit.setOnly(path);
        }
      }
-@@ -349,7 +442,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -349,7 +457,7 @@ public class ScmProviderGit implements ScmProvider {
        throw new ScmException(ScmOperation.DELETE_TAG, "Could not commit chanhes of local repository.", e);
      }
  
@@ -197,7 +212,7 @@ index f852cfd..d5a5c01 100644
        PushRequest pr = PushRequest.builder().mergeStrategy(request.getMergeStrategy())
            .mergeClient(request.getMergeClient().orNull()).build();
        push(pr);
-@@ -363,6 +456,331 @@ public class ScmProviderGit implements ScmProvider {
+@@ -363,6 +471,426 @@ public class ScmProviderGit implements ScmProvider {
      return newRevision;
    }
  
@@ -338,6 +353,93 @@ index f852cfd..d5a5c01 100644
 +   * @return {@code true} if a new commit was created (so the parent gitlink must
 +   *         be updated), {@code false} if the submodule had nothing to commit.
 +   */
++  /**
++   * Validate that a submodule's remote branch state lets the upcoming release
++   * push fast-forward (scope #14): the remote tip must be reachable from (an
++   * ancestor of, or equal to) the local HEAD. If the remote has diverged or moved
++   * ahead, the eventual push would be non-fast-forward — so fail fast here, before
++   * any mutation, or just warn, per {@code -Dunleash.scmSafety}. No-op in "off"
++   * mode and when the remote does not have the branch yet.
++   */
++  private void validateSubmoduleRemoteState(Git submoduleGit, String submodulePath, String branch)
++      throws ScmException {
++    if ("off".equals(this.scmSafetyMode)) {
++      return;
++    }
++    try {
++      Map<String, Ref> remoteRefs = submoduleGit.lsRemote().setRemote("origin").setHeads(true).callAsMap();
++      Ref remoteBranch = remoteRefs.get(Constants.R_HEADS + branch);
++      if (remoteBranch == null || remoteBranch.getObjectId() == null) {
++        return; // remote has no such branch yet — nothing to diverge from
++      }
++      ObjectId remoteTip = remoteBranch.getObjectId();
++      ObjectId localHead = submoduleGit.getRepository().resolve(Constants.HEAD);
++      if (remoteTip.equals(localHead)) {
++        if (this.log.isLoggable(Level.INFO)) {
++          this.log.info(LOG_PREFIX + "Submodule '" + submodulePath + "' remote branch '" + branch
++              + "' validated (in sync with remote).");
++        }
++        return;
++      }
++      boolean fastForwardable;
++      try (RevWalk walk = new RevWalk(submoduleGit.getRepository())) {
++        // Fast-forwardable iff the remote tip is already contained in local
++        // history (local is equal or strictly ahead).
++        fastForwardable = walk.isMergedInto(walk.parseCommit(remoteTip), walk.parseCommit(localHead));
++      }
++      if (!fastForwardable) {
++        String msg = LOG_PREFIX + "Submodule '" + submodulePath + "' is not in sync with its remote branch '"
++            + branch + "': the remote has commits the local branch does not, so the release push would be "
++            + "non-fast-forward. Integrate the remote changes (pull/rebase) and re-run.";
++        if ("warn".equals(this.scmSafetyMode)) {
++          this.log.warning(msg);
++        } else {
++          throw new ScmException(ScmOperation.PUSH, msg);
++        }
++      } else if (this.log.isLoggable(Level.INFO)) {
++        this.log.info(LOG_PREFIX + "Submodule '" + submodulePath + "' remote branch '" + branch
++            + "' validated (release push will fast-forward).");
++      }
++    } catch (GitAPIException | IOException e) {
++      String msg = LOG_PREFIX + "Could not validate remote state of submodule '" + submodulePath + "': "
++          + e.getMessage();
++      if ("refuse".equals(this.scmSafetyMode)) {
++        throw new ScmException(ScmOperation.PUSH, msg, e);
++      }
++      this.log.warning(msg);
++    }
++  }
++
++  /**
++   * Inspect the result of a submodule push (scope #15) and fail fast on a
++   * non-fast-forward rejection — or any non-OK/UP_TO_DATE status — instead of
++   * letting a silent push failure pass (the parent {@code push()} already does
++   * this; submodule pushes did not). Honours {@code -Dunleash.scmSafety}: "warn"
++   * logs, "off" ignores.
++   */
++  private void assertPushAccepted(Iterable<PushResult> results, String label) throws ScmException {
++    if ("off".equals(this.scmSafetyMode)) {
++      return;
++    }
++    for (PushResult result : results) {
++      for (RemoteRefUpdate u : result.getRemoteUpdates()) {
++        Status st = u.getStatus();
++        if (st != Status.OK && st != Status.UP_TO_DATE) {
++          String msg = LOG_PREFIX + "Push of " + label + " was not accepted by the remote: [" + st + "]"
++              + (u.getMessage() != null ? " " + u.getMessage() : "")
++              + (st == Status.REJECTED_NONFASTFORWARD
++                  ? " — the remote has moved on (non-fast-forward). Re-run after integrating remote changes."
++                  : "");
++          if ("warn".equals(this.scmSafetyMode)) {
++            this.log.warning(msg);
++          } else {
++            throw new ScmException(ScmOperation.PUSH, msg);
++          }
++        }
++      }
++    }
++  }
++
 +  private boolean commitInSubmodule(String submodulePath, List<String> internalPaths, CommitRequest request)
 +      throws ScmException {
 +    File submoduleDir = new File(this.workingDir, submodulePath);
@@ -357,6 +459,14 @@ index f852cfd..d5a5c01 100644
 +      // reaches the submodule's remote. Put the submodule back on its branch
 +      // first so the commit lands on a branch that can be pushed.
 +      ensureOnBranch(submoduleGit, submodulePath);
++
++      // Validate the remote branch state before the first release commit in this
++      // submodule (scope #14): if the remote has diverged the push would later be
++      // non-fast-forward, so fail fast now, before any mutation. Runs once per
++      // submodule — on the first encounter, before the pre-release HEAD is recorded.
++      if (!this.submodulePreReleaseRevisions.containsKey(submodulePath)) {
++        validateSubmoduleRemoteState(submoduleGit, submodulePath, submoduleRepo.getBranch());
++      }
 +
 +      AddCommand add = submoduleGit.add();
 +      if (internalPaths == null) {
@@ -402,7 +512,7 @@ index f852cfd..d5a5c01 100644
 +      if (!this.deferPublish) {
 +        PushCommand push = submoduleGit.push();
 +        setAuthenticationDetails(push);
-+        push.call();
++        assertPushAccepted(push.call(), "submodule '" + submodulePath + "'");
 +        if (this.log.isLoggable(Level.INFO)) {
 +          this.log.info(LOG_PREFIX + "Submodule '" + submodulePath + "' pushed to its remote.");
 +        }
@@ -529,7 +639,7 @@ index f852cfd..d5a5c01 100644
    @Override
    public String push(PushRequest request) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
-@@ -558,6 +976,11 @@ public class ScmProviderGit implements ScmProvider {
+@@ -558,6 +1086,11 @@ public class ScmProviderGit implements ScmProvider {
          throw new ScmException(ScmOperation.TAG, "An error occurred during local Git tag creation.", e);
        }
  
@@ -541,7 +651,7 @@ index f852cfd..d5a5c01 100644
        if (!request.commitBeforeTagging()) {
          try {
            // 3. deletes the local commit that had been done for tag creation.
-@@ -570,7 +993,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -570,7 +1103,7 @@ public class ScmProviderGit implements ScmProvider {
  
        String newRevision;
        String tagPushName = GitUtil.TAG_NAME_PREFIX + request.getTagName();
@@ -550,7 +660,7 @@ index f852cfd..d5a5c01 100644
          if (request.commitBeforeTagging()) {
            // if the commit shall be kept, push everything with update of the local WC!
            PushRequest pr = PushRequest.builder().mergeStrategy(request.getMergeStrategy())
-@@ -608,6 +1031,70 @@ public class ScmProviderGit implements ScmProvider {
+@@ -608,6 +1141,70 @@ public class ScmProviderGit implements ScmProvider {
      }
    }
  
@@ -597,7 +707,7 @@ index f852cfd..d5a5c01 100644
 +          PushCommand p = submoduleGit.push()
 +              .setRefSpecs(new RefSpec(Constants.R_TAGS + subTagName + ":" + Constants.R_TAGS + subTagName));
 +          setAuthenticationDetails(p);
-+          p.call();
++          assertPushAccepted(p.call(), "submodule tag '" + subTagName + "'");
 +          if (this.log.isLoggable(Level.INFO)) {
 +            this.log.info(LOG_PREFIX + "Pushed submodule tag '" + subTagName + "' to its remote.");
 +          }
@@ -621,7 +731,7 @@ index f852cfd..d5a5c01 100644
    @Override
    public boolean hasTag(String tagName) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
-@@ -895,6 +1382,12 @@ public class ScmProviderGit implements ScmProvider {
+@@ -895,6 +1492,12 @@ public class ScmProviderGit implements ScmProvider {
        this.log.info(LOG_PREFIX + "Reverting Git commits");
      }
  

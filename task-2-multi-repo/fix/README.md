@@ -135,7 +135,7 @@ itself, which `burnGuard` guards against reuse.
 
 | Failure mode | Note |
 |---|---|
-| Submodule push rejected (non-fast-forward) | A concurrent push to a submodule remote would be rejected; our push has no merge/rebase. Untested. |
+| Submodule push rejected (non-fast-forward) | ✅ **Detected, not silent.** Before the first release commit in a submodule, `validateSubmoduleRemoteState` ls-remotes it and fails fast if the remote tip is not reachable from local HEAD (the push would be non-fast-forward) — **before any mutation**. As a backstop, `assertPushAccepted` inspects each submodule push/tag result and fails on `REJECTED_NONFASTFORWARD` (these previously passed silently). Mode: `-Dunleash.scmSafety=refuse`(default)`\|warn\|off`. Automatic rebase/merge is the deeper, unbuilt option. Verified by [`../test/run-scm-safety.sh`](../test/run-scm-safety.sh). |
 | Two releases at once | No locking. This is isolation (ACID's "I"), adjacent to atomicity. |
 
 ### Feature-completeness (not reliability)

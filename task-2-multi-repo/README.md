@@ -18,7 +18,7 @@ modules) and Git's (each submodule is a separate repository with its own commit
 pointers). It is **not** fixable by configuration.
 
 So this task also ships the fix. A backwards-compatible change to the Git SCM
-*provider* ([`fix/`](./fix/), +497/−4 in one file — the plugin itself is not
+*provider* ([`fix/`](./fix/), ~600 lines in one file — the plugin itself is not
 forked) makes commits **submodule-aware**, and with it `mvn unleash:perform` on
 the aggregator reaches **BUILD SUCCESS** — a
 coordinated release across the parent and both submodules, verified consistent.
@@ -194,4 +194,13 @@ rolled back on a failed release (scope #4 + naming policy #16).
 
 ```bash
 ./test/run-submodule-tags.sh    # 24 assertions
+```
+
+[`test/run-scm-safety.sh`](./test/run-scm-safety.sh) diverges a submodule's
+remote and asserts the release **fails fast before any mutation** with a clear
+non-fast-forward message (scope #14/#15), leaving zero remote state — and that
+`-Dunleash.scmSafety=off` bypasses the guard.
+
+```bash
+./test/run-scm-safety.sh    # 12 assertions
 ```
