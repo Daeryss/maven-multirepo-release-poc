@@ -77,6 +77,9 @@ rm -f parent-app/.gitmodules
 find . -name "*.releaseBackup" -delete 2>/dev/null || true
 find . -name "release.properties" -delete 2>/dev/null || true
 find . -name ".unleash-backup-pom.xml" -delete 2>/dev/null || true
+# multi-repo release artifacts (publish journal + metadata document)
+find . -name ".unleash-publish-journal" -delete 2>/dev/null || true
+find . -name "release-metadata.json" -delete 2>/dev/null || true
 
 # ----------------------------------------------------------------------
 # 2. Restore tracked files from outer Git's HEAD

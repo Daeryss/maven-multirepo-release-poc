@@ -6,3 +6,5 @@ target/
 *.releaseBackup
 release.properties
 .unleash-backup-pom.xml
+.unleash-publish-journal
+release-metadata.json

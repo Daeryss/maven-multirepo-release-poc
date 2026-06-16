@@ -20,3 +20,4 @@ serializeMetadata
 installArtifacts
 deployArtifacts
 publishScm
+recordReleaseMetadata

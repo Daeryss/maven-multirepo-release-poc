@@ -204,3 +204,12 @@ non-fast-forward message (scope #14/#15), leaving zero remote state — and that
 ```bash
 ./test/run-scm-safety.sh    # 12 assertions
 ```
+
+[`test/run-release-metadata.sh`](./test/run-release-metadata.sh) runs an atomic
+release and validates the machine-readable `release-metadata.json` the
+`recordReleaseMetadata` step writes (release version, parent, and per-submodule
+branch / released commit / tag / artifact coordinates / published flag — scope #5).
+
+```bash
+./test/run-release-metadata.sh    # 26 assertions
+```
