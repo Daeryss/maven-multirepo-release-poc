@@ -311,10 +311,15 @@ runnable via `demo/07-rollback-on-failure.sh`) shows both submodule remotes and
 the parent tag restored to their pre-release state — so a failed multi-repo
 release leaves no partial state behind.
 
-Still out of scope: true cross-repo atomicity (Feature 4 — protecting against a
-crash *between* pushes, where no rollback hook can run) and version burning
-(Feature 6). [`fix/README.md`](./fix/README.md) states exactly where the
-demonstrated guarantee ends.
+Atomicity (Feature 4) and version burning (Feature 6) are also implemented, on top
+of this rollback, by a separate workflow-steps jar (no plugin fork): *stage-local →
+publish-last* defers all Git pushes to a final `publishScm` step (so a failure
+before publish leaves zero remote state), `recoverSubmodules` rolls a
+crash-interrupted publish forward, and `burnGuard` refuses to clobber an
+already-deployed version. The honest residuals — the artifact deploy is **not**
+deferred (deployed artifacts are immutable), and `burnGuard` guards rather than
+auto-bumps — are spelled out in [`fix/README.md`](./fix/README.md) and
+[`fix/ATOMICITY-DESIGN.md`](./fix/ATOMICITY-DESIGN.md).
 
 ## Summary
 

@@ -62,7 +62,7 @@ grep -q "is already deployed (burned)" /tmp/burn-2.log && ok "burnGuard refused 
 
 echo "============ Phase 3: operator bumps SNAPSHOTs as advised, then release succeeds at 1.0.1 ============"
 for pom in "${SK}/parent-app/pom.xml" "${SK}/parent-app/service-a/pom.xml" "${SK}/parent-app/service-b/pom.xml" "${SK}/parent-app/service-c/pom.xml" "${SK}/parent-app/service-d/pom.xml"; do
-  [ -f "$pom" ] && sed -i '' 's#1\.0\.0-SNAPSHOT#1.0.1-SNAPSHOT#g' "$pom"
+  [ -f "$pom" ] && { sed -i.bak 's#1\.0\.0-SNAPSHOT#1.0.1-SNAPSHOT#g' "$pom" && rm -f "$pom.bak"; }
 done
 rel /tmp/burn-3.log; rc3=$?
 V3="$(tagver /tmp/burn-3.log)"

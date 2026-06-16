@@ -70,6 +70,7 @@ done
 section "Test B — deploy fails before publish => ZERO remote state"
 "${SK}/reset.sh" >/dev/null 2>&1; "${SK}/bootstrap.sh" >/dev/null 2>&1; wire_pom
 for s in a b c d; do rh "$s" > "/tmp/atomic-pre-$s"; done
+parent_pre="$(git --git-dir="${SK}/.local/remote/parent-app.git" rev-parse main 2>/dev/null)"
 chmod -R 555 "${REL}"
 atomic_release /tmp/atomic-B.log; rc=$?
 chmod -R 755 "${REL}" 2>/dev/null || true
@@ -78,6 +79,8 @@ grep -q "publishScm: atomic publish phase" /tmp/atomic-B.log && bad "publishScm 
 for s in a b c d; do
   [ "$(rh "$s")" = "$(cat /tmp/atomic-pre-$s)" ] && ok "service-$s remote UNCHANGED (no push happened)" || bad "service-$s remote changed"
 done
+[ "$(git --git-dir="${SK}/.local/remote/parent-app.git" rev-parse main 2>/dev/null)" = "${parent_pre}" ] \
+  && ok "parent-app remote branch UNCHANGED (no push happened)" || bad "parent-app remote branch changed"
 [ -z "$(git --git-dir="${SK}/.local/remote/parent-app.git" tag -l)" ] && ok "no parent tag on remote" || bad "parent tag leaked to remote"
 
 section "Cleanup"

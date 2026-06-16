@@ -107,6 +107,14 @@ runtime tree has unified them.
 > [`test/run-crash-recovery.sh`](./test/run-crash-recovery.sh). See
 > [`fix/ATOMICITY-DESIGN.md`](./fix/ATOMICITY-DESIGN.md). The unavoidable residual
 > (immutable already-deployed artifacts) is handled by Feature 6.
+>
+> **Implemented subset vs the "Behaviour" spec below:** all **Git** pushes
+> (submodule + parent commits and tags — steps 1, 2, 4) are deferred to the final
+> `publishScm` phase. The artifact **deploy** (step 3) is **not** deferred: it runs
+> before the publish phase and deployed artifacts are immutable. So the guarantee
+> is *zero Git-remote state on a failure before publish*; the artifact deploy is
+> the irreversible boundary, which Feature 6's guard handles. The block below is
+> the full target design, not all of it is built.
 
 **Problem solved:** partial release of a 3-module aggregator leaves Nexus
 with one or two immutable releases and the parent in an inconsistent
@@ -168,6 +176,11 @@ parent. That structure is what rollback needs.
 > plugin's `ReleaseMetadata` after `prepareVersions` (Maven has already built the
 > reactor from the on-disk POMs by the time a step runs, so editing POM files is
 > too late). That deeper integration is the documented next step.
+>
+> **Implemented subset vs the "Behaviour" spec below:** the guard *detects* the
+> burned version and *reports* the next free one, then fails fast. It does **not**
+> write a `release-state.yml` or auto-compute/apply the next version (steps below) —
+> that is the auto-bump layer left for `ReleaseMetadata` integration.
 
 **Problem solved:** if `service-a:1.0.0` is published to Nexus and the
 overall release later fails, retrying needs `service-a:1.0.1` — but the

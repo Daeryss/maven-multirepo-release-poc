@@ -67,9 +67,9 @@ skeleton looks like a fresh clone.
 
 ### Step 2 — Bootstrap the multi-repo skeleton
 
-Create three bare Git repositories (`parent-app.git`, `service-a.git`,
-`service-b.git`) plus the file-based Maven repository, then wire
-working copies and re-add `service-a` and `service-b` as **real Git
+Create five bare Git repositories (`parent-app.git`, `service-a.git`..
+`service-d.git`) plus the file-based Maven repository, then wire
+working copies and re-add `service-a`..`service-d` as **real Git
 submodules** of `parent-app`.
 
 ```bash
@@ -78,22 +78,23 @@ submodules** of `parent-app`.
 
 After this step:
 
-- `parent-app/` is a Git repo with `.gitmodules` and two submodule
+- `parent-app/` is a Git repo with `.gitmodules` and four submodule
   pointers.
-- `service-a/` and `service-b/` are independent Git repos pushed to
+- `service-a/`..`service-d/` are independent Git repos pushed to
   their own bare remotes.
-- The pom.xml in `service-b` declares a dependency on `service-a`
-  (the cross-module dependency that makes the example interesting).
+- The cross-module dependencies form a small graph: `b → a`, `c → a`
+  (two consumers of `service-a`) and `d → b` (a transitive chain
+  `d → b → a`) — exactly what makes topological ordering matter.
 
 ### Step 3 — Visualise "Maven view vs. Git view"
 
 Before triggering the failure, look at the skeleton from both angles
 side by side:
 
-- **Maven sees**: `<modules>` lists `service-a`, `service-b` — to Maven
+- **Maven sees**: `<modules>` lists `service-a`..`service-d` — to Maven
   these are ordinary nested modules in one reactor.
-- **Git sees**: `parent-app`'s Git tree contains two entries with
-  mode `160000` for `service-a` and `service-b` — these are submodule
+- **Git sees**: `parent-app`'s Git tree contains four entries with
+  mode `160000` for `service-a`..`service-d` — these are submodule
   pointers, not directories of files.
 
 ```bash
@@ -106,7 +107,7 @@ mismatch is concrete on screen, the failure in step 4 is obvious.
 ### Step 4 — Run the release on the aggregator (expect FAILURE)
 
 Invoke `mvn -B unleash:perform` on `parent-app/`. The plugin gets
-impressively far: Maven reactor builds all three modules, Git tag
+impressively far: Maven reactor builds all four modules, Git tag
 `1.0.0` is created, the release-version commit lands in parent-app.
 Then the workflow tries to commit the bumped pom.xml of the submodules
 into parent-app's index — and JGit refuses with:

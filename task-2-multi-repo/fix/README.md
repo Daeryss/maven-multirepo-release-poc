@@ -199,7 +199,8 @@ Manual equivalent:
 ```bash
 ./build-fork.sh                 # build + install the fork to ~/.m2
 cd ../skeleton && ./bootstrap.sh
-sed -i '' 's#<version>2.3.0</version>#<version>2.3.0-submodule-aware</version>#' parent-app/pom.xml
+# portable in-place edit (works with both BSD/macOS and GNU sed)
+sed -i.bak 's#<version>2.3.0</version>#<version>2.3.0-submodule-aware</version>#' parent-app/pom.xml && rm -f parent-app/pom.xml.bak
 cd parent-app
 MAVEN_OPTS="--add-opens java.base/java.lang=ALL-UNNAMED \
             --add-opens java.base/java.util=ALL-UNNAMED \

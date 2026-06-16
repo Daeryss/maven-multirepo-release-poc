@@ -75,6 +75,8 @@ grep -q "completed the previous release's interrupted publish" /tmp/crash-rec-p3
 allok=1
 for s in a b c d; do [ "$(rh "$s")" = "$(git -C "${SK}/parent-app/service-$s" rev-parse HEAD)" ] || allok=0; done
 [ "$allok" -eq 1 ] && ok "all submodule remotes rolled forward to the journaled revisions" || bad "a submodule remote was not rolled forward"
+[ "$(git --git-dir="${SK}/.local/remote/parent-app.git" rev-parse main 2>/dev/null)" = "$(git -C "${SK}/parent-app" rev-parse HEAD)" ] \
+  && ok "parent-app remote branch rolled forward to the journaled revision" || bad "parent-app branch not rolled forward"
 [ -n "$(git --git-dir="${SK}/.local/remote/parent-app.git" tag -l | grep -x 1.0.0)" ] && ok "parent tag 1.0.0 published by recovery" || bad "parent tag not published"
 [ ! -f "${J}" ] && ok "journal cleared after recovery" || bad "journal still present"
 

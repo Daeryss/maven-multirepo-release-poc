@@ -34,10 +34,12 @@ What ships in `skeleton/`:
 
 | Path | Purpose |
 |---|---|
-| `parent-app/pom.xml` | Aggregator pom listing `service-a` and `service-b` as `<modules>` |
+| `parent-app/pom.xml` | Aggregator pom listing `service-a`..`service-d` as `<modules>` |
 | `parent-app/.gitmodules` | Submodule declarations pointing at the local bare repos |
 | `service-a/pom.xml` | Standalone module — released independently in real life |
-| `service-b/pom.xml` | Depends on `service-a:1.0.0-SNAPSHOT` — the cross-repo dependency that makes the example interesting |
+| `service-b/pom.xml` | Depends on `service-a:1.0.0-SNAPSHOT` — a cross-repo dependency |
+| `service-c/pom.xml` | Also depends on `service-a` — a second consumer (a fork in the graph) |
+| `service-d/pom.xml` | Depends on `service-b` — a transitive chain `d → b → a` |
 | `bootstrap.sh` | Re-creates the local bare remotes and re-wires every working copy on demand |
 
 `.local/`, the inner `.git/` directories of each working copy, and any Maven
@@ -49,12 +51,12 @@ build output are absent — they are recreated below by `bootstrap.sh`.
 
 `bootstrap.sh` does, in order:
 
-1. Creates three bare Git repositories under `.local/remote/`:
-   `parent-app.git`, `service-a.git`, `service-b.git`.
-2. Initialises a working copy in `service-a/` and `service-b/`, commits
+1. Creates five bare Git repositories under `.local/remote/`:
+   `parent-app.git`, `service-a.git`..`service-d.git`.
+2. Initialises a working copy in `service-a/`..`service-d/`, commits
    their files, and pushes to their bare remotes.
 3. Initialises the working copy in `parent-app/`, commits the parent pom,
-   removes the placeholder `service-a/`/`service-b/` directories shipped
+   removes the placeholder `service-a/`..`service-d/` directories shipped
    in this repo, and **re-adds them as real Git submodules** pointing at
    the bare remotes from step 1.
 
@@ -68,16 +70,18 @@ Expected last lines:
 [bootstrap] parent-app submodule status:
  <SHA>  service-a (heads/main)
  <SHA>  service-b (heads/main)
+ <SHA>  service-c (heads/main)
+ <SHA>  service-d (heads/main)
 ```
 
-Verify the three working trees and the .local/ structure:
+Verify the working trees and the .local/ structure:
 
 ```bash
 ls -la .local/remote/
 git -C parent-app submodule status
 ```
 
-You should see three bare repos in `.local/remote/` and two
+You should see five bare repos in `.local/remote/` and four
 `heads/main`-tracked submodule pointers in `parent-app`.
 
 ---
@@ -109,8 +113,8 @@ Maven gets impressively far before it breaks. The interesting log lines,
 in order, are:
 
 ```
-[INFO] Building Service A 1.0.0   [1/3]
-[INFO] Building Service B 1.0.0   [2/3]
+[INFO] Building Service A 1.0.0   [1/5]
+[INFO] Building Service B 1.0.0   [2/5]
 [INFO] Service A .................. SUCCESS
 [INFO] Service B .................. SUCCESS
 [INFO] Tagging local and remote SCM repositories.
@@ -181,9 +185,10 @@ cd ~/Desktop/maven-multirepo-release-poc/task-2-multi-repo/skeleton
 
 rm -rf .local
 rm -rf parent-app/.git parent-app/.gitmodules
-rm -rf service-a/.git service-b/.git
-git -C parent-app/service-a checkout -- . 2>/dev/null || true
-git -C parent-app/service-b checkout -- . 2>/dev/null || true
+rm -rf service-a/.git service-b/.git service-c/.git service-d/.git
+for s in a b c d; do
+  git -C parent-app/service-$s checkout -- . 2>/dev/null || true
+done
 
 ./bootstrap.sh
 ```
