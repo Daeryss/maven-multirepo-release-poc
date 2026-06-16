@@ -56,8 +56,8 @@ Status legend: ✅ done · 🟡 partial (delegated or narrower than the spec) ·
 |---|---|---|---|
 | 18 | **Explicit multi-repo config** — `multiRepo.enabled`, `submoduleStrategy`, `tagSubmodules`, `rollbackStrategy`, `burnPolicy`, `releaseOrder` | ⬜ | Currently driven by `-D` system properties (`unleash.atomicPublish`, …). A structured, documented config surface is todo. |
 | 19 | **Version policy config** — patch/minor/manual/custom per module | ⬜ | Todo. |
-| 20 | **Dry-run / plan mode** — print the release plan (versions, commits, tags, artifact coordinates, order) with no side effects | ⬜ | Todo: a step/goal that builds and prints the plan and stops. |
-| 21 | **Validate mode** — check release readiness without changing files | ⬜ | Todo: preflight-only run (branch state, burned versions, graph) that mutates nothing. |
+| 20 | **Dry-run / plan mode** — print the release plan (versions, commits, tags, artifact coordinates, order) with no side effects | ✅ | `PlanReleaseStep` (one-step `fix/plan-workflow`): `mvn unleash:perform -Dworkflow=fix/plan-workflow` prints release/next-dev versions, per-module tag + artifact coordinates, and the topological publish order, then ends — touching nothing. `test/run-plan-validate.sh`. |
+| 21 | **Validate mode** — check release readiness without changing files | ✅ | `ValidateReleaseStep` (one-step `fix/validate-workflow`): checks each submodule is on a branch (not detached), its remote is reachable and fast-forwardable, and there is no dependency cycle; fails fast with a report if not ready, otherwise BUILD SUCCESS — mutating nothing. Version burning stays with `burnGuard`. `test/run-plan-validate.sh`. |
 
 ## Operator-facing output
 

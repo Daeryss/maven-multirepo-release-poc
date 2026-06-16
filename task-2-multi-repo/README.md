@@ -213,3 +213,14 @@ branch / released commit / tag / artifact coordinates / published flag — scope
 ```bash
 ./test/run-release-metadata.sh    # 26 assertions
 ```
+
+[`test/run-plan-validate.sh`](./test/run-plan-validate.sh) exercises the read-only
+**dry-run** (`-Dworkflow=fix/plan-workflow` — prints the release plan: versions,
+tags, artifact coordinates, topological publish order) and **validate**
+(`-Dworkflow=fix/validate-workflow` — branch state, remote sync, dependency cycle)
+modes, asserting they make zero changes and that validate fails on a diverged or
+detached submodule (scope #20/#21).
+
+```bash
+./test/run-plan-validate.sh    # 19 assertions
+```
