@@ -21,7 +21,7 @@ index 954b35c..ff1a11a 100644
      <version.jsch>0.1.54</version.jsch>
      <version.jsch-agentproxy>0.0.9</version.jsch-agentproxy>
 diff --git a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
-index f852cfd..02c5121 100644
+index f852cfd..76efb4f 100644
 --- a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 +++ b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 @@ -3,8 +3,10 @@ package com.itemis.maven.plugins.unleash.scm.providers;
@@ -777,7 +777,7 @@ index f852cfd..02c5121 100644
          if (request.commitBeforeTagging()) {
            // if the commit shall be kept, push everything with update of the local WC!
            PushRequest pr = PushRequest.builder().mergeStrategy(request.getMergeStrategy())
-@@ -608,6 +1258,76 @@ public class ScmProviderGit implements ScmProvider {
+@@ -608,6 +1258,103 @@ public class ScmProviderGit implements ScmProvider {
      }
    }
  
@@ -799,6 +799,28 @@ index f852cfd..02c5121 100644
 +   * Idempotent: an already-existing tag is recorded and left as-is, so a retried
 +   * or recovered release is safe. No-op for single-repo projects.
 +   */
++  /**
++   * Read a submodule's own released version from its {@code pom.xml} (at tag time the
++   * release-version commit is HEAD, so the file holds the released version); strip a
++   * trailing {@code -SNAPSHOT}. Falls back to the parent's tag name when the pom can't
++   * be read — which also yields the right value in the uniform-version case.
++   */
++  private String submoduleReleaseVersion(File submoduleDir, String fallback) {
++    try {
++      String pom = new String(java.nio.file.Files.readAllBytes(new File(submoduleDir, "pom.xml").toPath()),
++          StandardCharsets.UTF_8);
++      java.util.regex.Matcher m = java.util.regex.Pattern.compile("<version>\\s*([^<]+?)\\s*</version>").matcher(pom);
++      if (m.find()) {
++        String v = m.group(1);
++        return v.endsWith("-SNAPSHOT") ? v.substring(0, v.length() - "-SNAPSHOT".length()) : v;
++      }
++    } catch (IOException e) {
++      this.log.warning(LOG_PREFIX + "Could not read submodule version from pom.xml in '" + submoduleDir.getName()
++          + "', using '" + fallback + "': " + e.getMessage());
++    }
++    return fallback;
++  }
++
 +  private void tagSubmodules(String tagName, String message, boolean push) throws ScmException {
 +    if (!this.tagSubmodulesEnabled) {
 +      if (this.log.isLoggable(Level.INFO)) {
@@ -808,8 +830,13 @@ index f852cfd..02c5121 100644
 +    }
 +    Set<String> submodules = detectSubmodules();
 +    for (String submodulePath : submodules) {
-+      String subTagName = new File(submodulePath).getName() + "-" + tagName;
 +      File submoduleDir = new File(this.workingDir, submodulePath);
++      // Tag each submodule with its OWN released version, not the parent's: with a
++      // per-module version policy they differ (e.g. parent 1.0.0 but service-a 1.1.0).
++      // At tag time the submodule's release-version commit is HEAD, so its pom.xml
++      // holds the released version. Falls back to the parent tag when uniform.
++      String subVersion = submoduleReleaseVersion(submoduleDir, tagName);
++      String subTagName = new File(submodulePath).getName() + "-" + subVersion;
 +      Git submoduleGit = null;
 +      try {
 +        Repository submoduleRepo = new FileRepositoryBuilder().findGitDir(submoduleDir).build();
@@ -854,7 +881,7 @@ index f852cfd..02c5121 100644
    @Override
    public boolean hasTag(String tagName) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
-@@ -895,6 +1615,12 @@ public class ScmProviderGit implements ScmProvider {
+@@ -895,6 +1642,12 @@ public class ScmProviderGit implements ScmProvider {
        this.log.info(LOG_PREFIX + "Reverting Git commits");
      }
  

@@ -29,7 +29,7 @@ Status legend: ✅ done · 🟡 partial (delegated or narrower than the spec) ·
 |---|---|---|---|
 | 6 | **Durable release journal** — write before irreversible ops, resume/stop after crash | ✅ | `PublishJournal` written by `PublishScmStep` before any push; `.unleash-publish-journal`. |
 | 7 | **Crash recovery semantics** — understand "this release was interrupted / these repos already published / roll forward or refuse" | ✅ | `RecoverSubmodulesStep` preflight rolls a journaled publish forward and aborts the new run with an advisory; `test/run-crash-recovery.sh`. |
-| 8 | **Burned version handling** — not just detect-and-fail; compute next safe version and apply it | 🟡 | `BurnGuardStep` detects a burned version, **reports** the next free one, fails fast. Auto-*applying* the next version (POM/`ReleaseMetadata`) is todo — Maven pre-builds the reactor from on-disk POMs, so a step editing files is too late; needs `ReleaseMetadata` integration. |
+| 8 | **Burned version handling** — not just detect-and-fail; compute next safe version and apply it | ✅ | `BurnAutoBumpStep` (preflight, `fix/autobump-workflow`) finds the next free version and **rewrites every POM** to it; `release-with-autobump.sh` chains the bump + release into one command. Done as a preflight because unleash reads versions from the reactor model Maven builds at JVM start (can't change them mid-run); `burnGuard` still guards. `test/run-autobump.sh`. |
 | 9 | **Rollback / compensation strategy** — explicit policy: hard reset+force-push / revert / branches / manual | ✅ | `-Dunleash.rollbackStrategy=reset-force`(default)`\|revert\|manual`: `reset-force` hard-resets + force-pushes (strictest), `revert` adds revert commits and pushes without force, `manual` touches no remote and reports what to undo. `test/run-rollback-strategy.sh`. |
 | 10 | **Partial publish detection** — diff expected state vs actual remotes/artifact repo and report what is/isn't published | ✅ | `ReleaseStatusStep` (one-step `fix/status-workflow`) ls-remotes each submodule for its tag and checks the distribution repo for each artifact, then reports PUBLISHED/MISSING per module with a verdict (nothing / partial / fully). Version resolved from `release-metadata.json`, else POM, else `-Dunleash.statusVersion`. `test/run-status-report.sh`. |
 
@@ -55,7 +55,7 @@ Status legend: ✅ done · 🟡 partial (delegated or narrower than the spec) ·
 | # | Capability | Status | Where / what's left |
 |---|---|---|---|
 | 18 | **Explicit multi-repo config** — `multiRepo.enabled`, `submoduleStrategy`, `tagSubmodules`, `rollbackStrategy`, `burnPolicy`, `releaseOrder` | ✅ | Documented `-D` flag surface in [`fix/CONFIGURATION.md`](./fix/CONFIGURATION.md): `unleash.atomicPublish`, `unleash.scmSafety`, `unleash.tagSubmodules` (a real new toggle), `unleash.statusVersion`, plus the four `-Dworkflow=` descriptors. A structured `<configuration><multiRepo>` XML element would require forking the plugin — out of scope by design; the flags are the one-to-one equivalent. |
-| 19 | **Version policy config** — patch/minor/manual/custom per module | 🟡 | Default (automatic patch) and **manual** (unleash's own `-DreleaseVersion`/`-DdevelopmentVersion`) are available and documented. Per-module `minor/custom` needs the plugin's `ReleaseMetadata` (same plugin-fork boundary as #8/#18). |
+| 19 | **Version policy config** — patch/minor/manual/custom per module | ✅ | `ApplyVersionPolicyStep` (preflight, `fix/version-policy-workflow`) reads `release-versions.yml` (module → target release version) and rewrites each module's POM version + sibling dependency refs; `release-with-policy.sh` chains policy + release. Each module is released and tagged at its own version, cross-deps bumped coherently. `test/run-version-policy.sh`. |
 | 20 | **Dry-run / plan mode** — print the release plan (versions, commits, tags, artifact coordinates, order) with no side effects | ✅ | `PlanReleaseStep` (one-step `fix/plan-workflow`): `mvn unleash:perform -Dworkflow=fix/plan-workflow` prints release/next-dev versions, per-module tag + artifact coordinates, and the topological publish order, then ends — touching nothing. `test/run-plan-validate.sh`. |
 | 21 | **Validate mode** — check release readiness without changing files | ✅ | `ValidateReleaseStep` (one-step `fix/validate-workflow`): checks each submodule is on a branch (not detached), its remote is reachable and fast-forwardable, and there is no dependency cycle; fails fast with a report if not ready, otherwise BUILD SUCCESS — mutating nothing. Version burning stays with `burnGuard`. `test/run-plan-validate.sh`. |
 
@@ -81,10 +81,12 @@ update before the next started.
 5. ✅ **#22 + #13 + #10 Reporting** — `release-report.md` + `releaseStatus`; `run-status-report.sh`.
 6. ✅ **#18 + #19 Config surface** — `CONFIGURATION.md` + `tagSubmodules` toggle; `run-submodule-tags.sh` Test D.
 7. ✅ **#9 + #17 Rollback strategy** — `reset-force` / `revert` / `manual`; `run-rollback-strategy.sh`.
+8. ✅ **#8 + #19 Version policy + auto-bump** — preflight POM rewrite + wrapper (`release-with-policy.sh` / `release-with-autobump.sh`); `run-version-policy.sh`, `run-autobump.sh`.
 
-**Status:** 22 of 24 capabilities are ✅; **#19** (per-module minor/custom version
-policy) and **#8** (burned-version *auto-bump*) remain 🟡 — both blocked by the
-same deliberate boundary: they need the plugin's `ReleaseMetadata`/version
-computation, and this project does not fork `unleash-maven-plugin`. The guard
-(#6/#11) and the documented manual policy cover the realizable part; the rest is
-named, not silently assumed.
+**Status: all 24 capabilities are ✅.** #8 (auto-bump) and #19 (per-module version
+policy) — once held back by "needs a plugin fork" — are realized the no-fork way:
+a **preflight that rewrites the POMs** (which Maven reads at the next invocation's
+JVM start) + a wrapper that chains the preflight and the release into one command.
+This is the standard way to coordinate versions with such tools (cf. `versions:set`),
+not a workaround; the only nuance, stated plainly, is that it spans two Maven
+invocations rather than mutating the plugin's in-memory model mid-run.

@@ -244,3 +244,15 @@ untouched with an advisory) — scope #9.
 ```bash
 ./test/run-rollback-strategy.sh    # 15 assertions
 ```
+
+[`test/run-version-policy.sh`](./test/run-version-policy.sh) gives the four
+services four distinct versions via `release-versions.yml` and asserts each is
+released and tagged at its own version with the cross-dependency bumped
+coherently (scope #19). [`test/run-autobump.sh`](./test/run-autobump.sh) burns
+`1.0.0`, then `release-with-autobump.sh` auto-bumps to and releases `1.0.1`
+without clobbering the burned version (scope #8).
+
+```bash
+./test/run-version-policy.sh    # 13 assertions
+./test/run-autobump.sh          # 12 assertions
+```

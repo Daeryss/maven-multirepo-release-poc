@@ -30,6 +30,28 @@ The fork ships several ready-made workflow descriptors under `fix/`:
 | `fix/plan-workflow` | **Dry-run** — `planRelease` prints the release plan and changes nothing. |
 | `fix/validate-workflow` | **Validate** — `validateRelease` checks readiness (branch state, remote sync, dependency cycle) and changes nothing. |
 | `fix/status-workflow` | **Status** — `releaseStatus` diffs expected vs actual (remotes + artifact repo) and reports per-module PUBLISHED/MISSING. |
+| `fix/version-policy-workflow` | **Per-module versions (#19)** — `applyVersionPolicy` rewrites POMs from `release-versions.yml` (preflight; no release). |
+| `fix/autobump-workflow` | **Auto-bump (#8)** — `burnAutoBump` rewrites POMs to the next free version if the target is burned (preflight; no release). |
+
+### Two-phase wrappers (one command)
+
+Per-module versions and auto-bump must rewrite POMs in a preflight and then release
+in a fresh invocation (unleash reads versions from the reactor model built at JVM
+start). These wrappers chain both phases:
+
+| Wrapper | Does |
+|---|---|
+| `fix/release-with-policy.sh [parent-app]` | apply `release-versions.yml` → atomic release at the per-module versions. |
+| `fix/release-with-autobump.sh [parent-app]` | bump past any burned version → atomic release. |
+
+`release-versions.yml` (at the parent) is a minimal `module: version` map, e.g.:
+
+```yaml
+service-a: 1.1.0
+service-b: 2.0.0
+service-c: 1.5.0
+service-d: 3.0.0
+```
 
 Example:
 
