@@ -63,6 +63,18 @@ final class Modules {
     return current.endsWith("-SNAPSHOT") ? current.substring(0, current.length() - "-SNAPSHOT".length()) : current;
   }
 
+  /** Set the project's own {@code <version>} (the first one in the file — the PoC poms have no parent). */
+  static String setProjectVersion(String xml, String newVersion) {
+    return xml.replaceFirst("<version>\\s*[^<]+?\\s*</version>", Matcher.quoteReplacement("<version>" + newVersion + "</version>"));
+  }
+
+  /** Set the {@code <version>} of a {@code <dependency>} on the given artifactId (artifactId immediately followed by version). */
+  static String setDependencyVersion(String xml, String artifactId, String newVersion) {
+    Matcher m = Pattern.compile("(<artifactId>\\s*" + Pattern.quote(artifactId) + "\\s*</artifactId>\\s*<version>)\\s*[^<]+?\\s*(</version>)")
+        .matcher(xml);
+    return m.replaceAll("$1" + Matcher.quoteReplacement(newVersion) + "$2");
+  }
+
   /** Default unleash next dev version: increment the last numeric segment, re-add {@code -SNAPSHOT}. */
   static String nextDevVersion(String releaseVersion) {
     String[] parts = releaseVersion.split("\\.");

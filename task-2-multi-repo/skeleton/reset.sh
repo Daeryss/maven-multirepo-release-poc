@@ -81,6 +81,7 @@ find . -name ".unleash-backup-pom.xml" -delete 2>/dev/null || true
 find . -name ".unleash-publish-journal" -delete 2>/dev/null || true
 find . -name "release-metadata.json" -delete 2>/dev/null || true
 find . -name "release-report.md" -delete 2>/dev/null || true
+find . -name "release-versions.yml" -delete 2>/dev/null || true
 
 # ----------------------------------------------------------------------
 # 2. Restore tracked files from outer Git's HEAD

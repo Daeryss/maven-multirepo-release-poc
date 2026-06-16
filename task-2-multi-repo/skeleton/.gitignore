@@ -9,3 +9,4 @@ release.properties
 .unleash-publish-journal
 release-metadata.json
 release-report.md
+release-versions.yml
