@@ -193,7 +193,7 @@ released commit) — in normal mode, deferred-then-published in atomic mode, and
 rolled back on a failed release (scope #4 + naming policy #16).
 
 ```bash
-./test/run-submodule-tags.sh    # 24 assertions
+./test/run-submodule-tags.sh    # 27 assertions
 ```
 
 [`test/run-scm-safety.sh`](./test/run-scm-safety.sh) diverges a submodule's

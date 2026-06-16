@@ -21,7 +21,7 @@ index 954b35c..ff1a11a 100644
      <version.jsch>0.1.54</version.jsch>
      <version.jsch-agentproxy>0.0.9</version.jsch-agentproxy>
 diff --git a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
-index f852cfd..2056a76 100644
+index f852cfd..0b5daf6 100644
 --- a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 +++ b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 @@ -3,8 +3,10 @@ package com.itemis.maven.plugins.unleash.scm.providers;
@@ -67,7 +67,7 @@ index f852cfd..2056a76 100644
  import com.itemis.maven.plugins.unleash.scm.ScmException;
  import com.itemis.maven.plugins.unleash.scm.ScmOperation;
  import com.itemis.maven.plugins.unleash.scm.ScmProvider;
-@@ -94,11 +103,50 @@ public class ScmProviderGit implements ScmProvider {
+@@ -94,11 +103,57 @@ public class ScmProviderGit implements ScmProvider {
    private List<String> additionalThingsToPush;
    private GitUtil util;
  
@@ -82,6 +82,10 @@ index f852cfd..2056a76 100644
 +  // fails fast, "warn" logs and proceeds, "off" skips the checks. Set from
 +  // -Dunleash.scmSafety in initialize().
 +  private String scmSafetyMode;
++
++  // Config (scope #18): whether to tag each released submodule in its own repo
++  // (scope #4). Default ON; set -Dunleash.tagSubmodules=false to skip.
++  private boolean tagSubmodulesEnabled;
 +
 +  // Multi-repo rollback state: submodule path -> its HEAD revision *before* the
 +  // first release commit was made inside it. Populated by commitInSubmodule()
@@ -115,10 +119,13 @@ index f852cfd..2056a76 100644
 +          + "', falling back to 'refuse'. Valid values: refuse | warn | off.");
 +      this.scmSafetyMode = "refuse";
 +    }
++
++    // Default ON; only an explicit "false" disables submodule tagging.
++    this.tagSubmodulesEnabled = !"false".equalsIgnoreCase(System.getProperty("unleash.tagSubmodules"));
  
      if (this.workingDir.exists() && this.workingDir.isDirectory() && this.workingDir.list().length > 0) {
        try {
-@@ -310,6 +358,66 @@ public class ScmProviderGit implements ScmProvider {
+@@ -310,6 +365,66 @@ public class ScmProviderGit implements ScmProvider {
        this.log.fine(message.toString());
      }
  
@@ -185,7 +192,7 @@ index f852cfd..2056a76 100644
      // add all changes to be committed (either everything or the specified paths)
      AddCommand add = this.git.add();
      if (request.commitAllChanges()) {
-@@ -321,7 +429,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -321,7 +436,7 @@ public class ScmProviderGit implements ScmProvider {
          }
        }
      } else {
@@ -194,7 +201,7 @@ index f852cfd..2056a76 100644
          add.addFilepattern(path);
        }
      }
-@@ -336,7 +444,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -336,7 +451,7 @@ public class ScmProviderGit implements ScmProvider {
      if (request.commitAllChanges()) {
        commit.setAll(true);
      } else {
@@ -203,7 +210,7 @@ index f852cfd..2056a76 100644
          commit.setOnly(path);
        }
      }
-@@ -349,7 +457,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -349,7 +464,7 @@ public class ScmProviderGit implements ScmProvider {
        throw new ScmException(ScmOperation.DELETE_TAG, "Could not commit chanhes of local repository.", e);
      }
  
@@ -212,7 +219,7 @@ index f852cfd..2056a76 100644
        PushRequest pr = PushRequest.builder().mergeStrategy(request.getMergeStrategy())
            .mergeClient(request.getMergeClient().orNull()).build();
        push(pr);
-@@ -363,6 +471,426 @@ public class ScmProviderGit implements ScmProvider {
+@@ -363,6 +478,426 @@ public class ScmProviderGit implements ScmProvider {
      return newRevision;
    }
  
@@ -639,7 +646,7 @@ index f852cfd..2056a76 100644
    @Override
    public String push(PushRequest request) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
-@@ -558,6 +1086,11 @@ public class ScmProviderGit implements ScmProvider {
+@@ -558,6 +1093,11 @@ public class ScmProviderGit implements ScmProvider {
          throw new ScmException(ScmOperation.TAG, "An error occurred during local Git tag creation.", e);
        }
  
@@ -651,7 +658,7 @@ index f852cfd..2056a76 100644
        if (!request.commitBeforeTagging()) {
          try {
            // 3. deletes the local commit that had been done for tag creation.
-@@ -570,7 +1103,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -570,7 +1110,7 @@ public class ScmProviderGit implements ScmProvider {
  
        String newRevision;
        String tagPushName = GitUtil.TAG_NAME_PREFIX + request.getTagName();
@@ -660,7 +667,7 @@ index f852cfd..2056a76 100644
          if (request.commitBeforeTagging()) {
            // if the commit shall be kept, push everything with update of the local WC!
            PushRequest pr = PushRequest.builder().mergeStrategy(request.getMergeStrategy())
-@@ -608,6 +1141,70 @@ public class ScmProviderGit implements ScmProvider {
+@@ -608,6 +1148,76 @@ public class ScmProviderGit implements ScmProvider {
      }
    }
  
@@ -683,6 +690,12 @@ index f852cfd..2056a76 100644
 +   * or recovered release is safe. No-op for single-repo projects.
 +   */
 +  private void tagSubmodules(String tagName, String message, boolean push) throws ScmException {
++    if (!this.tagSubmodulesEnabled) {
++      if (this.log.isLoggable(Level.INFO)) {
++        this.log.info(LOG_PREFIX + "Submodule tagging disabled (-Dunleash.tagSubmodules=false); tagging the parent only.");
++      }
++      return;
++    }
 +    Set<String> submodules = detectSubmodules();
 +    for (String submodulePath : submodules) {
 +      String subTagName = new File(submodulePath).getName() + "-" + tagName;
@@ -731,7 +744,7 @@ index f852cfd..2056a76 100644
    @Override
    public boolean hasTag(String tagName) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
-@@ -895,6 +1492,12 @@ public class ScmProviderGit implements ScmProvider {
+@@ -895,6 +1505,12 @@ public class ScmProviderGit implements ScmProvider {
        this.log.info(LOG_PREFIX + "Reverting Git commits");
      }
  

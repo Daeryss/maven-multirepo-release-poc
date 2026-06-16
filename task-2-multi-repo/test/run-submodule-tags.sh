@@ -108,6 +108,19 @@ for s in a b c d; do
   if rtags "$s" | grep -qx "service-$s-$TAG"; then bad "service-$s-$TAG survived rollback on its remote"; else ok "service-$s-$TAG not left dangling on its remote"; fi
 done
 
+# ---------------------------------------------------------------------------
+section "Test D — -Dunleash.tagSubmodules=false tags the parent only (#18 config)"
+# ---------------------------------------------------------------------------
+"${SK}/reset.sh" >/dev/null 2>&1; "${SK}/bootstrap.sh" >/dev/null 2>&1; use_provider "2.3.0-submodule-aware"
+( cd "${SK}/parent-app" && MAVEN_OPTS="${OPENS}" mvn -B unleash:perform -DenableLogTimestamps=true -Dunleash.tagSubmodules=false ) >/tmp/subtags-D.log 2>&1; rc=$?
+[ "$rc" -eq 0 ] && ok "release succeeded with tagSubmodules=false (exit 0)" || bad "release failed (exit $rc)"
+TAG="$(tagof /tmp/subtags-D.log)"; [ -z "$TAG" ] && TAG="1.0.0"
+[ -n "$(git --git-dir="${SK}/.local/remote/parent-app.git" tag -l | grep -x "$TAG")" ] \
+  && ok "parent still tagged ($TAG)" || bad "parent tag missing"
+nonefound=1
+for s in a b c d; do rtags "$s" | grep -qx "service-$s-$TAG" && nonefound=0; done
+[ "$nonefound" -eq 1 ] && ok "no submodule tags created (parent-only, as configured)" || bad "a submodule tag was created despite tagSubmodules=false"
+
 section "Cleanup"
 "${SK}/reset.sh" >/dev/null 2>&1 && ok "skeleton reset to clean baseline"
 

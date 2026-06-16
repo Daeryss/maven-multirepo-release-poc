@@ -188,6 +188,12 @@ Ordered by value-for-effort, with concrete entry points:
    (Submodule tagging — once a roadmap item here — is now implemented; see the
    feature-completeness note above and `test/run-submodule-tags.sh`.)
 
+## Configuration
+
+Every added behaviour is driven by `-D` flags and the `-Dworkflow=` descriptor —
+the full reference (flags, defaults, workflows, and the honest boundaries) is in
+[`CONFIGURATION.md`](./CONFIGURATION.md).
+
 ## How to run
 
 The skeleton ships pointing at the **stock** provider (`2.3.0`) so the default
