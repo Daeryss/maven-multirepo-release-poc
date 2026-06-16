@@ -1,0 +1,87 @@
+# Release-domain scope — what belongs in the tooling, not in CI/CD
+
+**Principle:** CI/CD should *run, isolate and guard* the release process; the
+**code** should understand the release *domain* itself — submodules, versions,
+tags, artifacts, burned states, rollback/recovery and the publish plan. A
+pipeline that only chains shell steps cannot reason about any of that; it can
+only retry blindly. This document is the backlog of domain capabilities that
+live in the fork (`fix/`) and the workflow-steps jar (`fix/publish-steps/`),
+tracked honestly against what is already built.
+
+Status legend: ✅ done · 🟡 partial (delegated or narrower than the spec) ·
+⬜ todo. "Where" points at the code that owns (or will own) the capability.
+
+---
+
+## Core release logic
+
+| # | Capability | Status | Where / what's left |
+|---|---|---|---|
+| 1 | **Submodule-aware SCM model** — detect which Maven modules are Git submodules, commit inside their own repos, update parent gitlink pointers | ✅ | `ScmProviderGit.commit()` partitions paths by owning submodule, `commitInSubmodule()` commits+pushes inside each, parent records the updated `160000` pointer. `detectSubmodules()` / `owningSubmodule()`. |
+| 2 | **Release graph / module ordering** — build a dependency graph and explicitly compute release order, not just `<modules>` order | 🟡 | Currently **delegated to the Maven reactor**, which already topologically orders `a → {b,c} → d` (verified). An *explicit, tooling-owned* graph (so order is visible and overridable independent of the reactor) is todo. |
+| 3 | **Cross-module version propagation** — bump `service-a` ⇒ update its dependents in `b/c/d` for both release and next-SNAPSHOT | ✅ | Provided by unleash's `SetReleaseVersions` / `SetNextDevVersion`; verified by `test/run-tests.sh` Test B (`service-b-1.0.0` depends on released `service-a:1.0.0`). |
+| 4 | **Submodule tagging** — tag each released submodule repo (`service-a-1.0.0`), not only the parent | ⬜ | `ScmProviderGit.tag()` tags the **parent only**. Need per-submodule tag creation + deferred push under atomic mode + rollback. **← closing first.** |
+| 5 | **Release metadata model** — machine-readable state: modules, versions, commits, tags, artifacts prepared/published | 🟡 | A durable *publish journal* exists (`PublishJournal`, `relPath\tbranch\tsha`); a fuller metadata model (versions + tags + artifact coordinates + per-stage state) is todo. Ties to #22. |
+
+## Failure handling
+
+| # | Capability | Status | Where / what's left |
+|---|---|---|---|
+| 6 | **Durable release journal** — write before irreversible ops, resume/stop after crash | ✅ | `PublishJournal` written by `PublishScmStep` before any push; `.unleash-publish-journal`. |
+| 7 | **Crash recovery semantics** — understand "this release was interrupted / these repos already published / roll forward or refuse" | ✅ | `RecoverSubmodulesStep` preflight rolls a journaled publish forward and aborts the new run with an advisory; `test/run-crash-recovery.sh`. |
+| 8 | **Burned version handling** — not just detect-and-fail; compute next safe version and apply it | 🟡 | `BurnGuardStep` detects a burned version, **reports** the next free one, fails fast. Auto-*applying* the next version (POM/`ReleaseMetadata`) is todo — Maven pre-builds the reactor from on-disk POMs, so a step editing files is too late; needs `ReleaseMetadata` integration. |
+| 9 | **Rollback / compensation strategy** — explicit policy: hard reset+force-push / revert / branches / manual | 🟡 | One strategy implemented (hard reset + force-push, idempotent + retried `ROLLBACK_PUSH_ATTEMPTS`). Making it a **configured choice** (`rollbackStrategy`) is todo. Ties to #18. |
+| 10 | **Partial publish detection** — diff expected state vs actual remotes/artifact repo and report what is/isn't published | 🟡 | Recovery compares the journal against submodule remotes; a standalone "expected vs actual" reporter (incl. artifact repo) is todo. Ties to #13/#22. |
+
+## Artifact repository logic
+
+| # | Capability | Status | Where / what's left |
+|---|---|---|---|
+| 11 | **Artifact existence checks** — before release, is the version already taken in Nexus/Artifactory per module | ✅ | `BurnGuardStep` queries the distribution repository per module before release work. |
+| 12 | **Artifact publish plan** — know which artifacts publish, in what order, which publications are irreversible | 🟡 | An implicit ordered plan exists (journal + reactor order); surfacing it as an explicit plan object (with irreversibility flags) is todo. Ties to #20. |
+| 13 | **Artifact burned-state reporting** — precise post-failure report: `a:1.0.0 published, b:1.0.0 not, next action` | 🟡 | `BurnGuardStep` reports the burned version + next free; a full per-module published/not-published report is todo. Ties to #22. |
+
+## SCM safety
+
+| # | Capability | Status | Where / what's left |
+|---|---|---|---|
+| 14 | **Remote branch state validation** — local submodule branch matches remote before release | ⬜ | Todo: fetch + compare each submodule's tracking branch before publishing. |
+| 15 | **Non-fast-forward handling** — if remote moved, fail fast or configured rebase/merge/refuse | ⬜ | Todo. Normal pushes currently assume fast-forward; rollback force-pushes deliberately. |
+| 16 | **Branch/tag naming policy** — uniform names for parent + submodules | 🟡 | Tag/branch names come from `GitUtil` prefixes; a unified parent+submodule policy is todo and ships with #4. |
+| 17 | **Protected-branch-compatible publish** — alternative flow when force-push is forbidden | ⬜ | Todo: a non-force path (e.g. revert-commit compensation instead of reset+force). Ties to #9. |
+
+## Configuration
+
+| # | Capability | Status | Where / what's left |
+|---|---|---|---|
+| 18 | **Explicit multi-repo config** — `multiRepo.enabled`, `submoduleStrategy`, `tagSubmodules`, `rollbackStrategy`, `burnPolicy`, `releaseOrder` | ⬜ | Currently driven by `-D` system properties (`unleash.atomicPublish`, …). A structured, documented config surface is todo. |
+| 19 | **Version policy config** — patch/minor/manual/custom per module | ⬜ | Todo. |
+| 20 | **Dry-run / plan mode** — print the release plan (versions, commits, tags, artifact coordinates, order) with no side effects | ⬜ | Todo: a step/goal that builds and prints the plan and stops. |
+| 21 | **Validate mode** — check release readiness without changing files | ⬜ | Todo: preflight-only run (branch state, burned versions, graph) that mutates nothing. |
+
+## Operator-facing output
+
+| # | Capability | Status | Where / what's left |
+|---|---|---|---|
+| 22 | **Structured release report** — JSON/YAML/Markdown: what was released, SHAs, tags, artifacts, what to do on failure | ⬜ | Todo: emit from the metadata model (#5) at end of run / on failure. |
+| 23 | **Actionable failure messages** — "version burned for a, bump to 1.0.1-SNAPSHOT or run recovery", not "deploy failed" | 🟡 | `BurnGuardStep` is actionable; broaden across all failure paths. |
+| 24 | **Idempotent rerun behavior** — predictable rerun after crash: continue / abort-with-instruction / recover | ✅ | `RecoverSubmodulesStep` makes a rerun deterministic (rolls forward then aborts with a re-run advisory). |
+
+---
+
+## Closing order
+
+Implemented bottom-up by dependency and value; each lands with a test and a doc
+update before the next starts.
+
+1. **#4 Submodule tagging** (+ #16 naming policy) — most-cited gap, self-contained in the provider.
+2. **#14 + #15 SCM safety** — remote branch validation + non-fast-forward handling (one provider pass).
+3. **#5 Release metadata model** — the substrate for #22/#13/#10.
+4. **#20 + #21 Dry-run / validate modes** — read-only plan/validate, high operator value, no new risk.
+5. **#22 + #13 + #10 Reporting** — structured report + partial-publish diff, off the #5 model.
+6. **#18 + #19 Config surface** — fold the accumulated `-D` flags + policies into structured config.
+7. **#8 + #9 + #17 Deeper failure handling** — auto-bump, rollback-strategy menu, protected-branch flow.
+
+Items already ✅ (1, 3, 6, 7, 11, 24) are closed; 🟡 items are narrowed-but-real
+and are widened in the steps above. Nothing here is silently assumed — every
+boundary is named.
