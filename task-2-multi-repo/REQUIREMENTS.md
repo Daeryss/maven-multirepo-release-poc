@@ -164,37 +164,36 @@ reflect a partly-completed child release.
 `StoreScmRevisions` (plural) — it now records one SHA per submodule plus
 parent. That structure is what rollback needs.
 
-### 6. Release-version "burning" mechanism — ✅ implemented (guard)
+### 6. Release-version "burning" mechanism — ✅ implemented (guard + auto-bump preflight)
 
-> Implemented as the `burnGuard` preflight step ([`fix/publish-steps`](./fix/)):
-> before any release work it asks the distribution repository whether the target
-> version is already deployed and, if so, **fails fast** with the next free version
-> rather than letting the release clobber a burned one. An empirical test
-> ([`test/run-version-burning.sh`](./test/run-version-burning.sh)) first showed
-> unleash *will* re-release a burned version without this guard. Note: it guards
-> (fails loudly) rather than auto-bumps — auto-bumping would mean editing the
-> plugin's `ReleaseMetadata` after `prepareVersions` (Maven has already built the
-> reactor from the on-disk POMs by the time a step runs, so editing POM files is
-> too late). That deeper integration is the documented next step.
+> Implemented in two layers. `burnGuard` ([`fix/publish-steps`](./fix/)) still
+> runs inside the release workflow and **fails fast** if the target version is
+> already deployed, preventing a clobber. `BurnAutoBumpStep` runs as a separate
+> preflight workflow (`fix/autobump-workflow`) and rewrites every POM to the next
+> free version; `fix/release-with-autobump.sh` chains that preflight and a fresh
+> `unleash:perform` invocation into one operator command. The two JVMs are
+> intentional: unleash calculates release versions from Maven's in-memory reactor
+> model, which is built before workflow steps run.
 >
-> **Implemented subset vs the "Behaviour" spec below:** the guard *detects* the
-> burned version and *reports* the next free one, then fails fast. It does **not**
-> write a `release-state.yml` or auto-compute/apply the next version (steps below) —
-> that is the auto-bump layer left for `ReleaseMetadata` integration.
+> Empirical coverage: [`test/run-version-burning.sh`](./test/run-version-burning.sh)
+> proves the guard; [`test/run-autobump.sh`](./test/run-autobump.sh) burns `1.0.0`,
+> auto-bumps to `1.0.1-SNAPSHOT`, and releases `1.0.1` without clobbering `1.0.0`.
 
 **Problem solved:** if `service-a:1.0.0` is published to Nexus and the
 overall release later fails, retrying needs `service-a:1.0.1` — but the
 plugin doesn't know that `1.0.0` is "burned".
 
 **Behaviour:**
-- After a partial failure where some modules have already been deployed,
-  the plugin writes a `release-state.yml` capturing which versions are
-  immutably consumed.
-- On the next `unleash:perform`, the plugin reads this file, marks the
-  burned versions as "do not reuse", and computes the next safe version
-  for those modules.
-- An admin command to manually mark a version as burned: useful when the
-  state file was lost or the burn happened outside the plugin.
+- Before release, the tooling asks the distribution repository whether the
+  target release version already exists for any module.
+- If a burned version exists in normal release mode, `burnGuard` fails with a
+  concrete next free version.
+- If the operator uses `release-with-autobump.sh`, the preflight computes that
+  next free version, rewrites the POMs, and then starts a fresh release JVM so
+  unleash calculates metadata from the bumped versions.
+- A future production extension could add a durable external `release-state.yml`
+  for burns that happen outside the repository, but the current PoC uses the
+  artifact repository itself as the source of truth.
 
 ## Out-of-scope ideas worth noting
 

@@ -105,13 +105,14 @@ all faces of *not having that*:
 | **Graceful failure (build/deploy) before publish** | ✅ **Handled by atomic-publish.** With `-Dunleash.atomicPublish=true` + the `publishScm` step, all pushes are deferred to one final phase, so a failure anywhere earlier leaves **zero** state on any remote — nothing to roll back. Verified by [`../test/run-atomic-publish.sh`](../test/run-atomic-publish.sh). |
 | The rollback itself fails partway | ✅ **Handled.** Compensation is idempotent and the force-push is retried; all submodules are attempted even if one fails. |
 | Process killed / power loss **during** the publish phase | ✅ **Handled.** `publishScm` journals its plan before pushing; the `recoverSubmodules` preflight step (runs first, before any POM edit) rolls the interrupted publish forward on the next run. Verified by [`../test/run-crash-recovery.sh`](../test/run-crash-recovery.sh). |
-| Already-deployed artifacts are immutable | ✅ **Guarded.** The `burnGuard` step fails fast if the target version is already deployed (a "burned" version), so a retry never clobbers it — verified by [`../test/run-version-burning.sh`](../test/run-version-burning.sh). (It guards rather than *auto-bumps*; auto-bump needs `ReleaseMetadata` integration — see Feature 6.) |
+| Already-deployed artifacts are immutable | ✅ **Guarded and auto-bumpable.** The `burnGuard` step fails fast if the target version is already deployed (verified by [`../test/run-version-burning.sh`](../test/run-version-burning.sh)); `BurnAutoBumpStep` + `release-with-autobump.sh` rewrite POMs to the next free version in a preflight and then launch a fresh release JVM (verified by [`../test/run-autobump.sh`](../test/run-autobump.sh)). |
 
 So *stage-local → publish-last* is implemented (see
 [`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md)), including `recoverSubmodules`
 which closes the crash-during-publish window by rolling the journaled publish
-forward. The only unavoidable residual is the immutable artifact repository
-itself, which `burnGuard` guards against reuse.
+forward. The immutable artifact repository remains the irreversible boundary;
+`burnGuard` prevents reuse, and the auto-bump wrapper moves the next attempt to a
+fresh version.
 
 > **Negative result (worth recording).** A provider-only version of crash recovery
 > was prototyped — persist the pre-release SHAs to a journal, and on the next
@@ -173,12 +174,12 @@ Ordered by value-for-effort, with concrete entry points:
      the `recoverSubmodules` preflight step rolls an interrupted publish forward —
      verified by [`../test/run-crash-recovery.sh`](../test/run-crash-recovery.sh).
 
-3. ✅ **Done (guard): version burning (Feature 6).** The `burnGuard` step refuses
-   to clobber an already-deployed version and reports the next free one —
-   verified by [`../test/run-version-burning.sh`](../test/run-version-burning.sh).
-   *Remaining convenience:* auto-bumping (instead of failing) needs `ReleaseMetadata`
-   integration, since editing POM files in a step is too late (Maven has built the
-   reactor by then).
+3. ✅ **Done: version burning (Feature 6).** The `burnGuard` step refuses to
+   clobber an already-deployed version and reports the next free one — verified by
+   [`../test/run-version-burning.sh`](../test/run-version-burning.sh). The
+   `BurnAutoBumpStep` preflight plus `release-with-autobump.sh` then applies that
+   next free version before starting a fresh release JVM — verified by
+   [`../test/run-autobump.sh`](../test/run-autobump.sh).
 
 4. **Concurrency.** Push submodules with the request's merge strategy instead of a
    bare push; add an advisory lock around a release. *Entry: `commitInSubmodule`

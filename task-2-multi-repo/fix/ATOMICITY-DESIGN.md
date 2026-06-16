@@ -6,8 +6,10 @@
 > `burnGuard` (refuse to clobber an already-deployed version), `recoverSubmodules`
 > (roll a crash-interrupted publish forward), and `publishScm` (push everything in
 > one final phase). Verified by `run-atomic-publish.sh`, `run-crash-recovery.sh`,
-> `run-version-burning.sh`. The only unavoidable residual is artifact-repository
-> immutability (guarded, not auto-bumped — see below).
+> `run-version-burning.sh`, and `run-autobump.sh`. The only unavoidable residual
+> is artifact-repository immutability: `burnGuard` prevents reuse inside the
+> release workflow, and `BurnAutoBumpStep` can rewrite POMs to the next free version
+> in a separate preflight before a fresh release JVM starts.
 
 This is the design for *stage-local → publish-last* atomicity, validated
 empirically (the mechanism was spiked end-to-end before implementation).

@@ -98,17 +98,19 @@ The work **covers all six concerns** of the programme in
 
 - **Built in this fork** — submodule-aware commit (1), submodule rollback (5),
   *stage-local → publish-last* Git atomicity (4: all Git pushes deferred to a final
-  `publishScm` step + `recoverSubmodules` for crash-during-publish), and a
-  burned-version *guard* (6: `burnGuard` refuses to clobber an already-deployed
-  version).
+  `publishScm` step + `recoverSubmodules` for crash-during-publish), burned-version
+  protection and auto-bump (6: `burnGuard` refuses to clobber an already-deployed
+  version; `BurnAutoBumpStep` can rewrite POMs to the next free version in a
+  preflight), and per-module version policy via `release-versions.yml` (19).
 - **Provided by Maven/unleash, and verified here** — topological release order (2,
   Maven's reactor) and cross-module version bumping (3, unleash).
 
 Scope kept honest: Feature 4 is atomicity for the *Git* remotes (the artifact
-**deploy is not deferred** — deployed artifacts are immutable); Feature 6 is a
-guard, not stateful auto-bumping. **All without forking the plugin** — the workflow
-steps are contributed from a separate jar via CDI classpath scanning. Residuals are
-stated, not hidden — see [`fix/`](./task-2-multi-repo/fix/).
+**deploy is not deferred** — deployed artifacts are immutable); Feature 6's
+auto-bump is a two-phase preflight + release wrapper, because Maven builds the
+reactor model before workflow steps run. **All without forking the plugin** — the
+workflow steps are contributed from a separate jar via CDI classpath scanning.
+Residuals are stated, not hidden — see [`fix/`](./task-2-multi-repo/fix/).
 
 ## Reproduction
 

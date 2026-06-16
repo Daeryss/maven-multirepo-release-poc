@@ -34,13 +34,13 @@ import com.itemis.maven.plugins.cdi.logging.Logger;
  * normal releases are unaffected. Relies on the default "strip -SNAPSHOT" version
  * strategy and a uniform version across modules (true for this PoC).
  *
- * <p>It guards rather than auto-bumps on purpose: editing the POM files here does
- * not change the versions unleash uses — Maven has already built the reactor model
- * from the on-disk POMs before any step runs (verified empirically). True auto-bump
- * would mean modifying the plugin's {@code ReleaseMetadata} after {@code prepareVersions},
- * which is the documented next step.
+ * <p>It guards rather than auto-bumps inside the same release JVM on purpose:
+ * editing the POM files here would not change the versions unleash uses — Maven
+ * has already built the reactor model from the on-disk POMs before any step runs
+ * (verified empirically). {@link BurnAutoBumpStep} provides auto-bump as a
+ * separate preflight followed by a fresh {@code unleash:perform} invocation.
  */
-@ProcessingStep(id = "burnGuard", description = "Version burning: if the target release version is already deployed, bump every module POM to the next free version.", requiresOnline = true)
+@ProcessingStep(id = "burnGuard", description = "Version burning: fail fast if the target release version is already deployed, reporting the next free version.", requiresOnline = true)
 public class BurnGuardStep implements CDIMojoProcessingStep {
   @Inject
   private Logger log;
