@@ -96,7 +96,17 @@ implementation could read a `release-versions.yml` file at the parent and
 distribute versions from there, or use the Maven Reactor only when the
 runtime tree has unified them.
 
-### 4. Atomic-or-nothing transaction semantics
+### 4. Atomic-or-nothing transaction semantics — ✅ implemented (core)
+
+> Implemented as *stage-local → publish-last*: with `-Dunleash.atomicPublish=true`
+> the provider defers all pushes and the `publishScm` step ([`fix/publish-steps`](./fix/))
+> pushes everything in one final phase, so a failure before publish leaves zero
+> remote state; a crash *during* publish is recovered by the `recoverSubmodules`
+> preflight step (rolls the journaled publish forward). Verified by
+> [`test/run-atomic-publish.sh`](./test/run-atomic-publish.sh) and
+> [`test/run-crash-recovery.sh`](./test/run-crash-recovery.sh). See
+> [`fix/ATOMICITY-DESIGN.md`](./fix/ATOMICITY-DESIGN.md). The unavoidable residual
+> (immutable already-deployed artifacts) is handled by Feature 6.
 
 **Problem solved:** partial release of a 3-module aggregator leaves Nexus
 with one or two immutable releases and the parent in an inconsistent
@@ -146,7 +156,18 @@ reflect a partly-completed child release.
 `StoreScmRevisions` (plural) — it now records one SHA per submodule plus
 parent. That structure is what rollback needs.
 
-### 6. Release-version "burning" mechanism
+### 6. Release-version "burning" mechanism — ✅ implemented (guard)
+
+> Implemented as the `burnGuard` preflight step ([`fix/publish-steps`](./fix/)):
+> before any release work it asks the distribution repository whether the target
+> version is already deployed and, if so, **fails fast** with the next free version
+> rather than letting the release clobber a burned one. An empirical test
+> ([`test/run-version-burning.sh`](./test/run-version-burning.sh)) first showed
+> unleash *will* re-release a burned version without this guard. Note: it guards
+> (fails loudly) rather than auto-bumps — auto-bumping would mean editing the
+> plugin's `ReleaseMetadata` after `prepareVersions` (Maven has already built the
+> reactor from the on-disk POMs by the time a step runs, so editing POM files is
+> too late). That deeper integration is the documented next step.
 
 **Problem solved:** if `service-a:1.0.0` is published to Nexus and the
 overall release later fails, retrying needs `service-a:1.0.1` — but the

@@ -104,12 +104,14 @@ all faces of *not having that*:
 |---|---|
 | **Graceful failure (build/deploy) before publish** | ✅ **Handled by atomic-publish.** With `-Dunleash.atomicPublish=true` + the `publishScm` step, all pushes are deferred to one final phase, so a failure anywhere earlier leaves **zero** state on any remote — nothing to roll back. Verified by [`../test/run-atomic-publish.sh`](../test/run-atomic-publish.sh). |
 | The rollback itself fails partway | ✅ **Handled.** Compensation is idempotent and the force-push is retried; all submodules are attempted even if one fails. |
-| Process killed / power loss **during** the publish phase | ❌ A crash in the (now tiny) final publish window still leaves partial remote state with no hook to compensate. Needs the `recoverSubmodules` preflight step + durable journal from [`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md). |
-| Already-deployed artifacts are immutable | ❌ A deployed Maven artifact can't be un-deployed; this is *why* full 2-phase atomicity is unreachable. Mitigation is version "burning" (Feature 6). |
+| Process killed / power loss **during** the publish phase | ✅ **Handled.** `publishScm` journals its plan before pushing; the `recoverSubmodules` preflight step (runs first, before any POM edit) rolls the interrupted publish forward on the next run. Verified by [`../test/run-crash-recovery.sh`](../test/run-crash-recovery.sh). |
+| Already-deployed artifacts are immutable | ✅ **Guarded.** The `burnGuard` step fails fast if the target version is already deployed (a "burned" version), so a retry never clobbers it — verified by [`../test/run-version-burning.sh`](../test/run-version-burning.sh). (It guards rather than *auto-bumps*; auto-bump needs `ReleaseMetadata` integration — see Feature 6.) |
 
 So *stage-local → publish-last* is implemented (see
-[`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md)); the residual window is a crash
-*inside* the final publish, which the specified `recoverSubmodules` step closes.
+[`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md)), including `recoverSubmodules`
+which closes the crash-during-publish window by rolling the journaled publish
+forward. The only unavoidable residual is the immutable artifact repository
+itself, which `burnGuard` guards against reuse.
 
 > **Negative result (worth recording).** A provider-only version of crash recovery
 > was prototyped — persist the pre-release SHAs to a journal, and on the next
@@ -165,13 +167,16 @@ Ordered by value-for-effort, with concrete entry points:
      pushes everything in one final phase. No plugin fork. A graceful failure
      before publish leaves zero remote state — verified by
      [`../test/run-atomic-publish.sh`](../test/run-atomic-publish.sh).
-   - **Remaining:** crash-*during*-publish recovery (the `recoverSubmodules`
-     preflight step + durable journal) and version burning (Feature 6). Both
-     specified in [`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md).
+   - ✅ **Done: crash-*during*-publish recovery.** `publishScm` journals its plan;
+     the `recoverSubmodules` preflight step rolls an interrupted publish forward —
+     verified by [`../test/run-crash-recovery.sh`](../test/run-crash-recovery.sh).
 
-3. **Version burning (Feature 6).** On a partial failure where some artifacts were
-   deployed, record the burned versions and compute the next free version on
-   retry. *Entry: a `release-state.yml` + a hook in version computation.*
+3. ✅ **Done (guard): version burning (Feature 6).** The `burnGuard` step refuses
+   to clobber an already-deployed version and reports the next free one —
+   verified by [`../test/run-version-burning.sh`](../test/run-version-burning.sh).
+   *Remaining convenience:* auto-bumping (instead of failing) needs `ReleaseMetadata`
+   integration, since editing POM files in a step is too late (Maven has built the
+   reactor by then).
 
 4. **Concurrency.** Push submodules with the request's merge strategy instead of a
    bare push; add an advisory lock around a release. *Entry: `commitInSubmodule`

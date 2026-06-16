@@ -49,13 +49,44 @@ public class PublishScmStep implements CDIMojoProcessingStep {
     List<String> submodules = readSubmodulePaths(parentDir);
     this.log.info("publishScm: atomic publish phase — pushing " + submodules.size()
         + " submodule(s), then the parent.");
+
+    // Journal the publish plan (repo -> branch + HEAD) BEFORE the first push, so a
+    // crash mid-publish can be rolled forward by recoverSubmodules on the next run.
+    List<PublishJournal.Entry> plan = new ArrayList<>();
+    for (String submodule : submodules) {
+      plan.add(entryFor(new File(parentDir, submodule), submodule));
+    }
+    plan.add(entryFor(parentDir, "."));
+    try {
+      PublishJournal.write(parentDir, plan);
+    } catch (IOException e) {
+      throw new MojoExecutionException("publishScm: could not write the publish journal: " + e.getMessage(), e);
+    }
+
     // Submodules first, so the parent's gitlink pointers are reachable on their remotes.
     for (String submodule : submodules) {
       pushAll(new File(parentDir, submodule), "submodule '" + submodule + "'");
     }
     // Then the parent: branch + tags.
     pushAll(parentDir, "parent");
+
+    PublishJournal.clear(parentDir);
     this.log.info("publishScm: all repositories published.");
+  }
+
+  private PublishJournal.Entry entryFor(File repoDir, String relPath) throws MojoExecutionException {
+    Git git = null;
+    try {
+      Repository repo = new FileRepositoryBuilder().findGitDir(repoDir).build();
+      git = Git.wrap(repo);
+      return new PublishJournal.Entry(relPath, repo.getBranch(), repo.resolve("HEAD").getName());
+    } catch (IOException e) {
+      throw new MojoExecutionException("publishScm: could not read repo state for '" + relPath + "': " + e.getMessage(), e);
+    } finally {
+      if (git != null) {
+        git.close();
+      }
+    }
   }
 
   private void pushAll(File repoDir, String label) throws MojoExecutionException {

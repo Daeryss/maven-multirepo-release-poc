@@ -1,13 +1,13 @@
 # Atomicity (Feature 4) — design + status
 
-> **Status: the core is IMPLEMENTED and tested.** *stage-local → publish-last* is
-> built (provider atomic-mode + the separate [`publish-steps/`](./publish-steps/)
-> jar's `publishScm` step + the [`atomic-workflow`](./atomic-workflow) descriptor),
-> verified by [`../test/run-atomic-publish.sh`](../test/run-atomic-publish.sh):
-> a green release publishes everything in one final phase, and a deploy failure
-> before that phase leaves **zero** state on any remote. What remains
-> (crash-*during*-publish recovery via a `recoverSubmodules` step, and the
-> immutable-artifact problem) is called out at the end.
+> **Status: IMPLEMENTED and tested.** *stage-local → publish-last* is built
+> (provider atomic-mode + the separate [`publish-steps/`](./publish-steps/) jar +
+> the [`atomic-workflow`](./atomic-workflow) descriptor), with three steps:
+> `burnGuard` (refuse to clobber an already-deployed version), `recoverSubmodules`
+> (roll a crash-interrupted publish forward), and `publishScm` (push everything in
+> one final phase). Verified by `run-atomic-publish.sh`, `run-crash-recovery.sh`,
+> `run-version-burning.sh`. The only unavoidable residual is artifact-repository
+> immutability (guarded, not auto-bumped — see below).
 
 This is the design for *stage-local → publish-last* atomicity, validated
 empirically (the mechanism was spiked end-to-end before implementation).

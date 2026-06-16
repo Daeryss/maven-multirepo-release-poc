@@ -90,15 +90,16 @@ that are reachable on their remotes, and `service-b-1.0.0` correctly depends on
 `service-a:1.0.0`. Evidence:
 [`logs/parent-release-success.log`](./task-2-multi-repo/logs/parent-release-success.log).
 
-The fix implements Features 1, 5 and the core of 4 from a six-feature programme
-([`REQUIREMENTS.md`](./task-2-multi-repo/REQUIREMENTS.md)): submodule-aware commit,
-submodule rollback, and *stage-local → publish-last* atomicity (with
-`-Dunleash.atomicPublish=true` all pushes defer to a final `publishScm` step, so a
-failure before it leaves zero remote state). All without forking the plugin — the
-publish steps are contributed from a separate jar via CDI classpath scanning. The
-residual gaps (a crash *during* the publish phase; immutable already-deployed
-artifacts) are specified and called out, not hidden — see
-[`fix/`](./task-2-multi-repo/fix/).
+The fix implements **all six features** of the programme in
+[`REQUIREMENTS.md`](./task-2-multi-repo/REQUIREMENTS.md) — submodule-aware commit (1),
+topological order (2, by Maven's reactor) and cross-module version bumping (3, by
+unleash) which we verify, submodule rollback (5), *stage-local → publish-last*
+atomicity (4: defer all pushes to a final `publishScm` step + `recoverSubmodules`
+preflight for crash-during-publish), and version burning (6: `burnGuard` refuses to
+clobber an already-deployed version). **All without forking the plugin** — the
+workflow steps are contributed from a separate jar via CDI classpath scanning. The
+honest residuals are stated, not hidden: auto-bumping (vs guarding) burned versions,
+and the immutable artifact repository — see [`fix/`](./task-2-multi-repo/fix/).
 
 ## Reproduction
 

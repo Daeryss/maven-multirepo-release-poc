@@ -171,3 +171,15 @@ everything in one final phase, and a deploy failure **before** that phase leaves
 ```bash
 ./test/run-atomic-publish.sh
 ```
+
+[`test/run-crash-recovery.sh`](./test/run-crash-recovery.sh) constructs a publish
+interrupted mid-way (journal + a partially-pushed submodule) and asserts the
+`recoverSubmodules` step rolls it forward on the next run.
+[`test/run-version-burning.sh`](./test/run-version-burning.sh) deploys a 1.0.0
+artifact then fails, and asserts the `burnGuard` step refuses to clobber the
+burned version on retry (then a bumped release at 1.0.1 succeeds).
+
+```bash
+./test/run-crash-recovery.sh
+./test/run-version-burning.sh
+```
