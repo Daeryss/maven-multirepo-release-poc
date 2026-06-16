@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.example.unleash</groupId>
+    <artifactId>unleash-multirepo-publish-steps</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <name>Unleash multi-repo publish steps</name>
+    <description>
+        A separate bean archive contributing the atomic-publish workflow steps to
+        unleash-maven-plugin via CDI classpath scanning: 'publishScm' (pushes every
+        submodule + the parent in one final phase) and 'recoverSubmodules'. Kept out
+        of the SCM-provider jar on purpose — the framework loads the provider classes
+        into a synthetic Weld archive, so a beans.xml there would double-register them.
+    </description>
+
+    <properties>
+        <maven.compiler.source>8</maven.compiler.source>
+        <maven.compiler.target>8</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+        <!-- The CDI workflow framework + Maven API are provided by the plugin at runtime. -->
+        <dependency>
+            <groupId>com.itemis.maven.plugins</groupId>
+            <artifactId>cdi-plugin-utils</artifactId>
+            <version>3.4.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>javax.enterprise</groupId>
+            <artifactId>cdi-api</artifactId>
+            <version>1.2</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.maven</groupId>
+            <artifactId>maven-core</artifactId>
+            <version>3.5.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- JGit is needed to perform the actual pushes; same version the provider uses. -->
+        <dependency>
+            <groupId>org.eclipse.jgit</groupId>
+            <artifactId>org.eclipse.jgit</artifactId>
+            <version>5.0.2.201807311906-r</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>

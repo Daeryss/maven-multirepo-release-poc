@@ -161,3 +161,13 @@ release still succeeds coherently — the `ensureOnBranch` robustness fix.
 ```bash
 ./test/run-detached-head.sh
 ```
+
+[`test/run-atomic-publish.sh`](./test/run-atomic-publish.sh) exercises the
+*stage-local → publish-last* atomicity (Feature 4 core): a green run publishes
+everything in one final phase, and a deploy failure **before** that phase leaves
+**zero** state on any remote (nothing to roll back). See
+[`fix/ATOMICITY-DESIGN.md`](./fix/ATOMICITY-DESIGN.md).
+
+```bash
+./test/run-atomic-publish.sh
+```

@@ -1,8 +1,16 @@
-# Atomicity (Feature 4) — implementation-ready design
+# Atomicity (Feature 4) — design + status
 
-This is the design for *stage-local → publish-last* atomicity, **validated
-empirically** (the mechanism was spiked end-to-end), but not yet implemented.
-It is written so the build is mechanical, not exploratory.
+> **Status: the core is IMPLEMENTED and tested.** *stage-local → publish-last* is
+> built (provider atomic-mode + the separate [`publish-steps/`](./publish-steps/)
+> jar's `publishScm` step + the [`atomic-workflow`](./atomic-workflow) descriptor),
+> verified by [`../test/run-atomic-publish.sh`](../test/run-atomic-publish.sh):
+> a green release publishes everything in one final phase, and a deploy failure
+> before that phase leaves **zero** state on any remote. What remains
+> (crash-*during*-publish recovery via a `recoverSubmodules` step, and the
+> immutable-artifact problem) is called out at the end.
+
+This is the design for *stage-local → publish-last* atomicity, validated
+empirically (the mechanism was spiked end-to-end before implementation).
 
 ## Goal (realistic bar)
 

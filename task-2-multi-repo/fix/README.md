@@ -7,7 +7,8 @@ aggregator whose modules are `git submodule`s — and roll the submodules back
 cleanly if the release fails.
 
 - [`submodule-aware-commit.patch`](./submodule-aware-commit.patch) — the fix
-  (+382 / −2 in one file, plus a 2-line POM change).
+  (+398 / −4 in one file, plus a 2-line POM change). Atomic publish adds a small
+  separate jar — see [`publish-steps/`](./publish-steps/) and [`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md).
 - [`build-fork.sh`](./build-fork.sh) — clones upstream @ `2.3.0`, applies the
   patch, installs `unleash-scm-provider-git:2.3.0-submodule-aware` to `~/.m2`.
 
@@ -101,13 +102,14 @@ all faces of *not having that*:
 
 | Failure mode | Status |
 |---|---|
-| The rollback itself fails partway | ✅ **Handled.** The compensation is idempotent (reset to an already-current revision is a no-op) and the force-push is retried; all submodules are attempted even if one fails. |
-| Process killed / network partition / power loss mid-release | ❌ The orchestrator dies before any compensation runs — no rollback hook fires. Needs a durable saga journal + recovery-on-restart. |
-| Already-deployed artifacts are immutable | ❌ A deployed Maven artifact can't be un-deployed; this is *why* full atomicity is unreachable here. Mitigation is version "burning" (Feature 6), not rollback. |
+| **Graceful failure (build/deploy) before publish** | ✅ **Handled by atomic-publish.** With `-Dunleash.atomicPublish=true` + the `publishScm` step, all pushes are deferred to one final phase, so a failure anywhere earlier leaves **zero** state on any remote — nothing to roll back. Verified by [`../test/run-atomic-publish.sh`](../test/run-atomic-publish.sh). |
+| The rollback itself fails partway | ✅ **Handled.** Compensation is idempotent and the force-push is retried; all submodules are attempted even if one fails. |
+| Process killed / power loss **during** the publish phase | ❌ A crash in the (now tiny) final publish window still leaves partial remote state with no hook to compensate. Needs the `recoverSubmodules` preflight step + durable journal from [`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md). |
+| Already-deployed artifacts are immutable | ❌ A deployed Maven artifact can't be un-deployed; this is *why* full 2-phase atomicity is unreachable. Mitigation is version "burning" (Feature 6). |
 
-The one architectural move that closes the rest of this axis: **prepare everything
-locally, then publish (push + deploy) in a single final phase in dependency order,
-backed by a durable journal so a crashed run can resume or compensate.**
+So *stage-local → publish-last* is implemented (see
+[`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md)); the residual window is a crash
+*inside* the final publish, which the specified `recoverSubmodules` step closes.
 
 > **Negative result (worth recording).** A provider-only version of crash recovery
 > was prototyped — persist the pre-release SHAs to a journal, and on the next
@@ -157,12 +159,15 @@ Ordered by value-for-effort, with concrete entry points:
    - ⛔ **Tried provider-only crash recovery and reverted it** — see the *Negative
      result* above. A durable journal + recover-on-next-release corrupts the
      in-flight release because recovery runs after the POMs are edited.
-   - **Remaining: full *stage-local → publish-last* atomicity.** Architecture is
-     de-risked and specified in [`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md):
-     provider atomic-mode (defer pushes) + a **separate** steps jar contributing
-     a first `recoverSubmodules` step and a last `publishScm` step + a custom
-     workflow. No plugin fork. The spike confirmed external steps + custom
-     workflow work (and that the steps must *not* live in the provider jar).
+   - ✅ **Done: *stage-local → publish-last*.** Provider atomic-mode defers all
+     pushes; the separate [`publish-steps/`](./publish-steps/) jar's `publishScm`
+     step (added last via the [`atomic-workflow`](./atomic-workflow) descriptor)
+     pushes everything in one final phase. No plugin fork. A graceful failure
+     before publish leaves zero remote state — verified by
+     [`../test/run-atomic-publish.sh`](../test/run-atomic-publish.sh).
+   - **Remaining:** crash-*during*-publish recovery (the `recoverSubmodules`
+     preflight step + durable journal) and version burning (Feature 6). Both
+     specified in [`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md).
 
 3. **Version burning (Feature 6).** On a partial failure where some artifacts were
    deployed, record the burned versions and compute the next free version on
@@ -203,3 +208,21 @@ submodule pushes and verify everything is restored):
 ```bash
 ../demo/07-rollback-on-failure.sh
 ```
+
+For the **atomic** path (*stage-local → publish-last*: all pushes deferred to a
+final `publishScm` step), add the publish-steps jar and run with the atomic flag
+and workflow:
+
+```bash
+./build-fork.sh                  # builds the provider fork AND the publish-steps jar
+cd ../skeleton && ./bootstrap.sh
+# parent-app must depend on the publish-steps jar too; then:
+cd parent-app
+MAVEN_OPTS="--add-opens java.base/java.lang=ALL-UNNAMED \
+            --add-opens java.base/java.util=ALL-UNNAMED \
+            --add-opens java.base/java.lang.reflect=ALL-UNNAMED" \
+  mvn -B unleash:perform -Dunleash.atomicPublish=true -Dworkflow=../fix/atomic-workflow
+```
+
+`../test/run-atomic-publish.sh` does all of this and asserts both the green run
+and the zero-remote-state-on-failure guarantee.

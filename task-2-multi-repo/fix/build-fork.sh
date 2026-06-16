@@ -36,9 +36,16 @@ echo "[build-fork] Building and installing the fork into ~/.m2"
 ( cd "${BUILD_DIR}/unleash-scm-provider-git" \
   && mvn -q -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true install )
 
+# The atomic-publish workflow steps live in a SEPARATE jar (they must not be in
+# the provider jar — the framework loads the provider into a synthetic Weld
+# archive, so a beans.xml there would double-register the steps). Build it too.
+echo "[build-fork] Building and installing the atomic-publish steps jar into ~/.m2"
+( cd "${FIX_DIR}/publish-steps" && mvn -q -DskipTests install )
+
 echo ""
 echo "[build-fork] Done. Installed:"
 echo "  com.itemis.maven.plugins:unleash-scm-provider-git:2.3.0-submodule-aware"
+echo "  com.example.unleash:unleash-multirepo-publish-steps:1.0.0"
 echo ""
 echo "The skeleton ships pointing at the STOCK provider (2.3.0) so the default"
 echo "demo reproduces the failure. To run a GREEN release with this fork, point"

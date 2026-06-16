@@ -21,7 +21,7 @@ index 954b35c..ff1a11a 100644
      <version.jsch>0.1.54</version.jsch>
      <version.jsch-agentproxy>0.0.9</version.jsch-agentproxy>
 diff --git a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
-index f852cfd..ffd5fee 100644
+index f852cfd..b95998a 100644
 --- a/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 +++ b/src/main/java/com/itemis/maven/plugins/unleash/scm/providers/ScmProviderGit.java
 @@ -3,8 +3,10 @@ package com.itemis.maven.plugins.unleash.scm.providers;
@@ -60,10 +60,16 @@ index f852cfd..ffd5fee 100644
  import com.itemis.maven.plugins.unleash.scm.ScmException;
  import com.itemis.maven.plugins.unleash.scm.ScmOperation;
  import com.itemis.maven.plugins.unleash.scm.ScmProvider;
-@@ -94,6 +101,15 @@ public class ScmProviderGit implements ScmProvider {
+@@ -94,11 +101,30 @@ public class ScmProviderGit implements ScmProvider {
    private List<String> additionalThingsToPush;
    private GitUtil util;
  
++  // Atomic-publish mode (-Dunleash.atomicPublish=true): during the release all
++  // commits/tags are made LOCALLY and pushes are deferred. A separate "publishScm"
++  // workflow step pushes everything in one final phase. Effect: a graceful failure
++  // before that phase leaves zero state on any remote.
++  private boolean deferPublish;
++
 +  // Multi-repo rollback state: submodule path -> its HEAD revision *before* the
 +  // first release commit was made inside it. Populated by commitInSubmodule()
 +  // and consumed by revertCommits() so that a failed release restores every
@@ -76,7 +82,16 @@ index f852cfd..ffd5fee 100644
    @Override
    public void initialize(final ScmProviderInitialization initialization) {
      this.log = initialization.getLogger().or(Logger.getLogger(ScmProvider.class.getName()));
-@@ -310,6 +326,66 @@ public class ScmProviderGit implements ScmProvider {
+     this.workingDir = initialization.getWorkingDirectory();
+     this.additionalThingsToPush = Lists.newArrayList();
++    this.deferPublish = Boolean.getBoolean("unleash.atomicPublish");
++    if (this.deferPublish && this.log.isLoggable(Level.INFO)) {
++      this.log.info(LOG_PREFIX + "Atomic-publish mode is ON: pushes are deferred to the 'publishScm' step.");
++    }
+ 
+     if (this.workingDir.exists() && this.workingDir.isDirectory() && this.workingDir.list().length > 0) {
+       try {
+@@ -310,6 +336,66 @@ public class ScmProviderGit implements ScmProvider {
        this.log.fine(message.toString());
      }
  
@@ -143,7 +158,7 @@ index f852cfd..ffd5fee 100644
      // add all changes to be committed (either everything or the specified paths)
      AddCommand add = this.git.add();
      if (request.commitAllChanges()) {
-@@ -321,7 +397,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -321,7 +407,7 @@ public class ScmProviderGit implements ScmProvider {
          }
        }
      } else {
@@ -152,7 +167,7 @@ index f852cfd..ffd5fee 100644
          add.addFilepattern(path);
        }
      }
-@@ -336,7 +412,7 @@ public class ScmProviderGit implements ScmProvider {
+@@ -336,7 +422,7 @@ public class ScmProviderGit implements ScmProvider {
      if (request.commitAllChanges()) {
        commit.setAll(true);
      } else {
@@ -161,7 +176,16 @@ index f852cfd..ffd5fee 100644
          commit.setOnly(path);
        }
      }
-@@ -363,6 +439,304 @@ public class ScmProviderGit implements ScmProvider {
+@@ -349,7 +435,7 @@ public class ScmProviderGit implements ScmProvider {
+       throw new ScmException(ScmOperation.DELETE_TAG, "Could not commit chanhes of local repository.", e);
+     }
+ 
+-    if (request.push()) {
++    if (request.push() && !this.deferPublish) {
+       PushRequest pr = PushRequest.builder().mergeStrategy(request.getMergeStrategy())
+           .mergeClient(request.getMergeClient().orNull()).build();
+       push(pr);
+@@ -363,6 +449,308 @@ public class ScmProviderGit implements ScmProvider {
      return newRevision;
    }
  
@@ -361,13 +385,17 @@ index f852cfd..ffd5fee 100644
 +      // Push the submodule branch so the pointer the parent records is reachable
 +      // on the submodule's remote. If the release later fails, revertCommits()
 +      // restores this submodule (local + remote) to the pre-release revision
-+      // captured above. (Making the cross-repo push itself atomic — prepare-all-
-+      // then-push-all — is a further hardening step.)
-+      PushCommand push = submoduleGit.push();
-+      setAuthenticationDetails(push);
-+      push.call();
-+      if (this.log.isLoggable(Level.INFO)) {
-+        this.log.info(LOG_PREFIX + "Submodule '" + submodulePath + "' pushed to its remote.");
++      // captured above. In atomic-publish mode the push is deferred to the final
++      // 'publishScm' step so that a failure before it leaves no remote state.
++      if (!this.deferPublish) {
++        PushCommand push = submoduleGit.push();
++        setAuthenticationDetails(push);
++        push.call();
++        if (this.log.isLoggable(Level.INFO)) {
++          this.log.info(LOG_PREFIX + "Submodule '" + submodulePath + "' pushed to its remote.");
++        }
++      } else if (this.log.isLoggable(Level.INFO)) {
++        this.log.info(LOG_PREFIX + "Submodule '" + submodulePath + "' committed locally (push deferred).");
 +      }
 +      return true;
 +    } catch (IOException e) {
@@ -466,7 +494,16 @@ index f852cfd..ffd5fee 100644
    @Override
    public String push(PushRequest request) throws ScmException {
      if (this.log.isLoggable(Level.INFO)) {
-@@ -895,6 +1269,12 @@ public class ScmProviderGit implements ScmProvider {
+@@ -570,7 +958,7 @@ public class ScmProviderGit implements ScmProvider {
+ 
+       String newRevision;
+       String tagPushName = GitUtil.TAG_NAME_PREFIX + request.getTagName();
+-      if (request.push()) {
++      if (request.push() && !this.deferPublish) {
+         if (request.commitBeforeTagging()) {
+           // if the commit shall be kept, push everything with update of the local WC!
+           PushRequest pr = PushRequest.builder().mergeStrategy(request.getMergeStrategy())
+@@ -895,6 +1283,12 @@ public class ScmProviderGit implements ScmProvider {
        this.log.info(LOG_PREFIX + "Reverting Git commits");
      }
  
