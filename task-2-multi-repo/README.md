@@ -18,7 +18,7 @@ modules) and Git's (each submodule is a separate repository with its own commit
 pointers). It is **not** fixable by configuration.
 
 So this task also ships the fix. A backwards-compatible change to the Git SCM
-*provider* ([`fix/`](./fix/), ~600 lines in one file — the plugin itself is not
+*provider* ([`fix/`](./fix/), ~760 lines in one file — the plugin itself is not
 forked) makes commits **submodule-aware**, and with it `mvn unleash:perform` on
 the aggregator reaches **BUILD SUCCESS** — a
 coordinated release across the parent and both submodules, verified consistent.

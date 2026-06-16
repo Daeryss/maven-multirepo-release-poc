@@ -7,7 +7,7 @@ aggregator whose modules are `git submodule`s — and roll the submodules back
 cleanly if the release fails.
 
 - [`submodule-aware-commit.patch`](./submodule-aware-commit.patch) — the fix
-  (+398 / −4 in one file, plus a 2-line POM change). Atomic publish adds a small
+  (+757 / −4 in one file, plus a 2-line POM change). Atomic publish adds a small
   separate jar — see [`publish-steps/`](./publish-steps/) and [`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md).
 - [`build-fork.sh`](./build-fork.sh) — clones upstream @ `2.3.0`, applies the
   patch, installs `unleash-scm-provider-git:2.3.0-submodule-aware` to `~/.m2`.
