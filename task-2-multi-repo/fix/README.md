@@ -157,11 +157,12 @@ Ordered by value-for-effort, with concrete entry points:
    - ⛔ **Tried provider-only crash recovery and reverted it** — see the *Negative
      result* above. A durable journal + recover-on-next-release corrupts the
      in-flight release because recovery runs after the POMs are edited.
-   - **Remaining (plugin-level):** a recovery hook that runs *before*
-     `SetReleaseVersions`, plus **prepare-all-then-publish** ordering — commit
-     locally for every submodule + parent and only push/deploy in a final phase in
-     topological order, backed by a durable journal so a crashed run can resume.
-     *Entry: the plugin's workflow step ordering + a new pre-release step.*
+   - **Remaining: full *stage-local → publish-last* atomicity.** Architecture is
+     de-risked and specified in [`ATOMICITY-DESIGN.md`](./ATOMICITY-DESIGN.md):
+     provider atomic-mode (defer pushes) + a **separate** steps jar contributing
+     a first `recoverSubmodules` step and a last `publishScm` step + a custom
+     workflow. No plugin fork. The spike confirmed external steps + custom
+     workflow work (and that the steps must *not* live in the provider jar).
 
 3. **Version burning (Feature 6).** On a partial failure where some artifacts were
    deployed, record the burned versions and compute the next free version on
